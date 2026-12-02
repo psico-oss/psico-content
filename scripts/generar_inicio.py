@@ -12,6 +12,8 @@ Salida (claves "t" y "y" iguales a las que arma la app al parsear el txt):
 inicio.json:
 {"version": 2, "generado": "...", "peliculas": [{"t": "...", "y": "2026", "tmdb": 123}], "series": [...],
  "arte": [{"t": "...", "y": "...", "tmdb": 123, "bd": "/backdrop.jpg", "lg": "/logo.png", "ov": "sinopsis"}]}
+portadas.json (pósters de TMDB para títulos cuya portada no es de TMDB; se completa de a poco):
+{"version": 1, "m": {"clave": "/poster.jpg"}, "s": {...}, "nf": ["m|clave", ...]}
 episodios.json (solo series en tendencia y agregadas recientemente):
 {"version": 1, "series": [{"t": "...", "y": "...", "tmdb": 1, "temps": {"1": [{"n": 1, "t": "...", "st": "/still.jpg", "min": 42, "ov": "..."}]}}]}
 
@@ -30,6 +32,8 @@ TXT = os.environ.get("PSICO_TXT", "canales_psico_v4.txt")
 SALIDA = os.environ.get("PSICO_SALIDA", "inicio.json")
 SALIDA_EPISODIOS = os.environ.get("PSICO_SALIDA_EPISODIOS", "episodios.json")
 MAX_RECIENTES = 20  # igual que HOME_ROW_SIZE en la app
+SALIDA_PORTADAS = os.environ.get("PSICO_SALIDA_PORTADAS", "portadas.json")
+MAX_BUSQUEDAS = int(os.environ.get("TMDB_MAX_BUSQUEDAS", "2500"))  # por corrida; el resto en las siguientes
 MAX_OV = 300        # recorte de sinopsis para que el JSON quede chico
 STREAM_ID = re.compile(r"/(\d+)\.[A-Za-z0-9]+(?:\?.*)?$")  # igual que StreamIds en la app
 PAGINAS = int(os.environ.get("TMDB_PAGINAS", "5"))  # 20 resultados por página
@@ -59,6 +63,7 @@ def leer_catalogo(path: str):
     y las temporadas de cada serie."""
     peliculas, series = {}, {}
     ids, temporadas = {}, {}
+    sin_tmdb = set()  # ("m"|"s", clave) cuya portada no viene de TMDB (vacía o del proveedor)
     seccion = ""
     with open(path, encoding="utf-8") as f:
         for linea in f:
@@ -80,6 +85,8 @@ def leer_catalogo(path: str):
                     k = clave(titulo, anio)
                     peliculas.setdefault(k, (titulo, anio))
                     ids[("m", k)] = max(ids.get(("m", k), 0), stream_id(partes[2]))
+                    if "image.tmdb.org" not in partes[1]:
+                        sin_tmdb.add(("m", k))
             elif seccion.startswith("📺"):  # SeriesParser.groupIntoSeries
                 m = SERIES_PATTERN.match(nombre)
                 if m:
@@ -88,7 +95,9 @@ def leer_catalogo(path: str):
                     series.setdefault(k, (titulo, anio))
                     ids[("s", k)] = max(ids.get(("s", k), 0), stream_id(partes[2]))
                     temporadas.setdefault(k, set()).add(int(m.group(4)))
-    return peliculas, series, ids, temporadas
+                    if "image.tmdb.org" not in partes[1]:
+                        sin_tmdb.add(("s", k))
+    return peliculas, series, ids, temporadas, sin_tmdb
 
 
 def tmdb_get(ruta: str, token: str, **params):
@@ -224,6 +233,51 @@ def generar_episodios(series_pedidas, arte, temporadas, anterior, refrescar, tok
     return salida
 
 
+def buscar_poster(tipo: str, titulo: str, anio: str, token: str):
+    """Ruta del póster de TMDB, "" si no se encontró, None si la consulta falló (reintentar después)."""
+    campo_anio = "year" if tipo == "movie" else "first_air_date_year"
+    for a in (anio, ""):
+        params = {"query": titulo}
+        if a:
+            params[campo_anio] = a
+        try:
+            res = tmdb_get(f"/search/{tipo}", token, **params).get("results", [])
+        except Exception:  # noqa: BLE001
+            return None
+        con_poster = [r for r in res if r.get("poster_path")]
+        if con_poster:
+            return con_poster[0]["poster_path"]
+    return ""
+
+
+def generar_portadas(peliculas, series, sin_tmdb, anterior, token):
+    """Completa portadas.json de a MAX_BUSQUEDAS por corrida, guardando lo ya resuelto y lo no encontrado."""
+    m = dict(anterior.get("m") or {})
+    s = dict(anterior.get("s") or {})
+    nf = set(anterior.get("nf") or [])
+    pendientes = [(t, k) for t, k in sin_tmdb
+                  if k not in (m if t == "m" else s) and f"{t}|{k}" not in nf
+                  and k in (peliculas if t == "m" else series)]
+    # Orden estable: películas primero, después series
+    pendientes.sort()
+    hechas = 0
+    for t, k in pendientes:
+        if hechas >= MAX_BUSQUEDAS:
+            break
+        titulo, anio = (peliculas if t == "m" else series)[k]
+        ruta = buscar_poster("movie" if t == "m" else "tv", titulo, anio, token)
+        hechas += 1
+        if ruta is None:
+            continue
+        if ruta:
+            (m if t == "m" else s)[k] = ruta
+        else:
+            nf.add(f"{t}|{k}")
+    print(f"Portadas: {hechas} búsquedas, {len(m)} películas y {len(s)} series con póster de TMDB, "
+          f"{max(0, len(pendientes) - hechas)} pendientes")
+    return {"version": 1, "m": m, "s": s, "nf": sorted(nf)}
+
+
 def leer_json(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -248,7 +302,7 @@ def main():
     if not token:
         sys.exit("Falta TMDB_TOKEN (configurarlo como secret del repo).")
 
-    peliculas, series, ids, temporadas = leer_catalogo(TXT)
+    peliculas, series, ids, temporadas, sin_tmdb = leer_catalogo(TXT)
     print(f"Catálogo: {len(peliculas)} películas, {len(series)} series")
 
     fila_peliculas = cruzar(trending("movie", token), peliculas, "title", "original_title", "release_date")
@@ -284,6 +338,11 @@ def main():
     print(f"Episodios: {len(episodios)} series")
     escribir_si_cambio(SALIDA_EPISODIOS, {"version": 1, "series": episodios}, ["version", "series"])
 
+    # Pósters de TMDB para el resto del catálogo (respaldo de las portadas del proveedor)
+    portadas = generar_portadas(peliculas, series, sin_tmdb, leer_json(SALIDA_PORTADAS), token)
+    escribir_si_cambio(SALIDA_PORTADAS, portadas, ["version", "m", "s", "nf"])
+
 
 if __name__ == "__main__":
     main()
+
