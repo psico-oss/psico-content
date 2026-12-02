@@ -20,6 +20,7 @@ concurrency:
 jobs:
   generar:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -32,9 +33,9 @@ jobs:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: python3 scripts/generar_inicio.py
 
-      - name: Publicar inicio.json y episodios.json si cambiaron
+      - name: Publicar inicio.json, episodios.json y portadas.json si cambiaron
         run: |
-          git add inicio.json episodios.json
+          git add inicio.json episodios.json portadas.json
           if git diff --cached --quiet; then
             echo "inicio.json sin cambios"
             exit 0
@@ -43,3 +44,4 @@ jobs:
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git commit -m "Actualizar tendencias del Inicio"
           git push
+
