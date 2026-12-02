@@ -11,7 +11,7 @@ cruzadas con el catálogo de canales_psico_v4.txt.
 Salida (claves "t" y "y" iguales a las que arma la app al parsear el txt):
 inicio.json:
 {"version": 2, "generado": "...", "peliculas": [{"t": "...", "y": "2026", "tmdb": 123}], "series": [...],
- "arte": [{"t": "...", "y": "...", "tmdb": 123, "bd": "/backdrop.jpg", "lg": "/logo.png", "ov": "sinopsis"}]}
+ "arte": [{"t": "...", "y": "...", "tmdb": 123, "bd": "/backdrop.jpg", "lg": "/logo.png", "ov": "sinopsis", "ps": "/poster.jpg"}]}
 portadas.json (pósters de TMDB para títulos cuya portada no es de TMDB; se completa de a poco):
 {"version": 1, "m": {"clave": "/poster.jpg"}, "s": {...}, "nf": ["m|clave", ...]}
 episodios.json (solo series en tendencia y agregadas recientemente):
@@ -24,8 +24,11 @@ import os
 import re
 import sys
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 import urllib.parse
 import urllib.request
+import urllib.error
+import time
 from datetime import datetime, timezone
 
 TXT = os.environ.get("PSICO_TXT", "canales_psico_v4.txt")
@@ -33,7 +36,8 @@ SALIDA = os.environ.get("PSICO_SALIDA", "inicio.json")
 SALIDA_EPISODIOS = os.environ.get("PSICO_SALIDA_EPISODIOS", "episodios.json")
 MAX_RECIENTES = 20  # igual que HOME_ROW_SIZE en la app
 SALIDA_PORTADAS = os.environ.get("PSICO_SALIDA_PORTADAS", "portadas.json")
-MAX_BUSQUEDAS = int(os.environ.get("TMDB_MAX_BUSQUEDAS", "2500"))  # por corrida; el resto en las siguientes
+MAX_BUSQUEDAS = int(os.environ.get("TMDB_MAX_BUSQUEDAS", "20000"))  # por corrida; el resto en las siguientes
+HILOS = int(os.environ.get("TMDB_HILOS", "8"))  # TMDB tolera ~40 consultas/s
 MAX_OV = 300        # recorte de sinopsis para que el JSON quede chico
 STREAM_ID = re.compile(r"/(\d+)\.[A-Za-z0-9]+(?:\?.*)?$")  # igual que StreamIds en la app
 PAGINAS = int(os.environ.get("TMDB_PAGINAS", "5"))  # 20 resultados por página
@@ -108,8 +112,14 @@ def tmdb_get(ruta: str, token: str, **params):
     else:  # v3 api key
         params["api_key"] = token
     url = f"https://api.themoviedb.org/3{ruta}?{urllib.parse.urlencode(params)}"
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as r:
-        return json.load(r)
+    for intento in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or intento == 3:  # 429 = demasiadas consultas: esperar y reintentar
+                raise
+            time.sleep(2 * (intento + 1))
 
 
 def trending(tipo: str, token: str):
@@ -174,7 +184,7 @@ def arte_de(tipo: str, tmdb_id: int, token: str):
     ov = (d.get("overview") or "").strip()
     if len(ov) > MAX_OV:
         ov = ov[:MAX_OV].rsplit(" ", 1)[0] + "…"
-    return {"tmdb": tmdb_id, "bd": bd, "lg": lg, "ov": ov}
+    return {"tmdb": tmdb_id, "bd": bd, "lg": lg, "ov": ov, "ps": d.get("poster_path") or ""}
 
 
 def generar_arte(pedidos, anterior, token):
@@ -186,7 +196,7 @@ def generar_arte(pedidos, anterior, token):
             continue
         vistos.add((titulo, anio))
         viejo = previo.get((titulo, anio))
-        if viejo and (tmdb_id is None or viejo.get("tmdb") == tmdb_id):
+        if viejo and "ps" in viejo and (tmdb_id is None or viejo.get("tmdb") == tmdb_id):
             salida.append(viejo)
             continue
         tmdb_id = tmdb_id or buscar_id(tipo, titulo, anio, token)
@@ -250,31 +260,33 @@ def buscar_poster(tipo: str, titulo: str, anio: str, token: str):
     return ""
 
 
-def generar_portadas(peliculas, series, sin_tmdb, anterior, token):
-    """Completa portadas.json de a MAX_BUSQUEDAS por corrida, guardando lo ya resuelto y lo no encontrado."""
+def generar_portadas(peliculas, series, sin_tmdb, ids, anterior, token):
+    """Completa portadas.json guardando lo ya resuelto y lo no encontrado.
+    Primero los títulos agregados más recientemente (los que más se ven en la app)."""
     m = dict(anterior.get("m") or {})
     s = dict(anterior.get("s") or {})
     nf = set(anterior.get("nf") or [])
     pendientes = [(t, k) for t, k in sin_tmdb
                   if k not in (m if t == "m" else s) and f"{t}|{k}" not in nf
                   and k in (peliculas if t == "m" else series)]
-    # Orden estable: películas primero, después series
-    pendientes.sort()
-    hechas = 0
-    for t, k in pendientes:
-        if hechas >= MAX_BUSQUEDAS:
-            break
+    pendientes.sort(key=lambda tk: ids.get(tk, 0), reverse=True)
+    lote = pendientes[:MAX_BUSQUEDAS]
+
+    def resolver(tk):
+        t, k = tk
         titulo, anio = (peliculas if t == "m" else series)[k]
-        ruta = buscar_poster("movie" if t == "m" else "tv", titulo, anio, token)
-        hechas += 1
-        if ruta is None:
-            continue
-        if ruta:
-            (m if t == "m" else s)[k] = ruta
-        else:
-            nf.add(f"{t}|{k}")
-    print(f"Portadas: {hechas} búsquedas, {len(m)} películas y {len(s)} series con póster de TMDB, "
-          f"{max(0, len(pendientes) - hechas)} pendientes")
+        return tk, buscar_poster("movie" if t == "m" else "tv", titulo, anio, token)
+
+    with ThreadPoolExecutor(max_workers=HILOS) as ex:
+        for (t, k), ruta in ex.map(resolver, lote):
+            if ruta is None:      # falló la consulta: se reintenta en la próxima corrida
+                continue
+            if ruta:
+                (m if t == "m" else s)[k] = ruta
+            else:
+                nf.add(f"{t}|{k}")
+    print(f"Portadas: {len(lote)} búsquedas, {len(m)} películas y {len(s)} series con póster de TMDB, "
+          f"{len(pendientes) - len(lote)} pendientes")
     return {"version": 1, "m": m, "s": s, "nf": sorted(nf)}
 
 
@@ -339,10 +351,12 @@ def main():
     escribir_si_cambio(SALIDA_EPISODIOS, {"version": 1, "series": episodios}, ["version", "series"])
 
     # Pósters de TMDB para el resto del catálogo (respaldo de las portadas del proveedor)
-    portadas = generar_portadas(peliculas, series, sin_tmdb, leer_json(SALIDA_PORTADAS), token)
+    portadas = generar_portadas(peliculas, series, sin_tmdb, ids, leer_json(SALIDA_PORTADAS), token)
     escribir_si_cambio(SALIDA_PORTADAS, portadas, ["version", "m", "s", "nf"])
 
 
 if __name__ == "__main__":
+    main()
+
     main()
 
