@@ -251,6 +251,12 @@ def recuperar_sin_anio(token):
 
 # ─── 2. fichas ───────────────────────────────────────────────────────────────
 
+def normalizar_plataforma(pid: str) -> str:
+    """Los canales de Amazon (Looke, Sony One, Diamond Films...) son películas y series
+    dentro de Prime Video: se agrupan ahí, como pidió Joel."""
+    return "prime" if pid.endswith("amazonchannel") else pid
+
+
 def plataforma(tipo, tmdb_id, token):
     d = tmdb_get(f"/{tipo}/{tmdb_id}/watch/providers", token, language=None).get("results", {})
     otro = ""
@@ -263,7 +269,7 @@ def plataforma(tipo, tmdb_id, token):
                     return pid
             if not otro and nombre:
                 otro = nombre.replace(" ", "")
-    return otro
+    return normalizar_plataforma(otro)
 
 
 def generar_fichas(token):
@@ -304,6 +310,11 @@ def generar_fichas(token):
                 (m if t == "m" else s)[k] = ficha
             else:
                 nf.add(f"{t}|{k}")
+    # Reaplicar el agrupamiento de plataformas a las fichas guardadas
+    for d in (m, s):
+        for v in d.values():
+            if len(v) > 2:
+                v[2] = normalizar_plataforma(v[2])
     # Quitar fichas de títulos que ya no están en el catálogo
     m = {k: v for k, v in m.items() if k in peliculas}
     s = {k: v for k, v in s.items() if k in series}
