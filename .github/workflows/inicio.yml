@@ -11,6 +11,8 @@ on:
       - sin_anio.txt
       - scripts/generar_inicio.py
       - scripts/generar_fichas.py
+      - scripts/generar_catalogo.py
+      - scripts/clasificacion.json
 
 permissions:
   contents: write
@@ -35,6 +37,9 @@ jobs:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: python3 scripts/generar_fichas.py
 
+      - name: Catálogo pre-armado para la app (catalogo/*.tsv)
+        run: python3 scripts/generar_catalogo.py
+
       - name: Cruzar tendencias TMDB con el catálogo
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
@@ -42,7 +47,7 @@ jobs:
 
       - name: Publicar JSON y catálogo si cambiaron
         run: |
-          for f in inicio.json episodios.json portadas.json fichas.json anios.json canales_psico_v4.txt; do [ -f "$f" ] && git add "$f"; done
+          for f in inicio.json episodios.json portadas.json fichas.json anios.json canales_psico_v4.txt catalogo/pelis.tsv catalogo/series.tsv catalogo/episodios.tsv; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then
             echo "inicio.json sin cambios"
             exit 0
