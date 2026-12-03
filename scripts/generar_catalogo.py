@@ -92,13 +92,26 @@ def aplicar_tmdb(items, fichas, portadas, dedup):
                 continue
             vistos.add(tmdb)
         it.update(tmdb=tmdb, nota=int(nota or 0), pt=pt or "", pp=poster or "", bd=backdrop or "", ov=sinopsis or "")
+        if f:
+            # Con ficha manda TMDB, aunque no tenga plataforma (sin plataforma = Otros). Las palabras
+            # clave quedan solo para títulos que TMDB no encontró. La app usa pt si tiene esa sección.
+            it["p"] = ""
         out.append(it)
     return out
 
 
+class Palabras:
+    """Lista de palabras clave que se buscan como palabra completa: "Belle" no cae en "Annabelle"."""
+    def __init__(self, words):
+        ws = sorted({w for w in words if w.strip()}, key=len, reverse=True)
+        self.rx = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w) for w in ws) + r")(?!\w)", re.IGNORECASE) if ws else None
+
+    def __call__(self, title):
+        return bool(self.rx and self.rx.search(title))
+
+
 def has_ci(title, words):
-    t = title.lower()
-    return any(w in t for w in words)
+    return words(title)
 
 
 # ─── Lectura del txt (igual que ChannelParser.parseText) ────────────────────
@@ -125,7 +138,7 @@ def leer_canales(path):
 # ─── Películas (igual que MoviesParser.parseMovies) ─────────────────────────
 class Pelis:
     def __init__(self, c):
-        up = lambda k: [w.upper() for w in c[k]]
+        up = lambda k: Palabras(c[k])
         self.trending = up("TRENDING_2026")
         self.netflix, self.hbo, self.amazon, self.disney = up("NETFLIX_MOVIES"), up("HBO_MOVIES"), up("AMAZON_MOVIES"), up("DISNEY_MOVIES")
         self.crunchy = up("CRUNCHYROLL_MOVIES")
@@ -136,7 +149,7 @@ class Pelis:
     def genero(self, title, section, year):
         t, s = title.upper(), section.upper()
         y = int(year) if year.isdigit() else 0
-        anyw = lambda ws: any(w in t for w in ws)
+        anyw = lambda ws: ws(title)
         if anyw(self.trending) and y >= 2025: return "🎬 PELICULAS - 🔥 ESTRENOS 2026"
         if y >= 2026: return "🎬 PELICULAS - 🔥 ESTRENOS 2026"
         if y == 2025: return "🎬 PELICULAS - ⭐ ESTRENOS 2025"
@@ -158,7 +171,7 @@ class Pelis:
 
     def plataforma(self, title, section):
         t, s = title.upper(), section.upper()
-        anyw = lambda ws: any(w in t for w in ws)
+        anyw = lambda ws: ws(title)
         if anyw(self.netflix) or "NETFLIX" in s: return "netflix"
         if anyw(self.hbo) or "HBO" in s: return "hbo"
         if anyw(self.amazon) or "AMAZON" in s: return "prime"
@@ -203,7 +216,7 @@ class Pelis:
 # ─── Series (igual que SeriesParser.groupIntoSeries) ────────────────────────
 class Series:
     def __init__(self, c):
-        lo = lambda k: [w.lower() for w in c[k]]
+        lo = lambda k: Palabras(c[k])
         self.trending = lo("TRENDING_2025_2026")
         self.netflix, self.hbo, self.amazon, self.disney = lo("NETFLIX_TITLES"), lo("HBO_TITLES"), lo("AMAZON_TITLES"), lo("DISNEY_TITLES")
         self.crunchy, self.kdrama, self.anime = lo("CRUNCHYROLL_TITLES"), lo("KDRAMA_TITLES"), lo("ANIME_TITLES")
