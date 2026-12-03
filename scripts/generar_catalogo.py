@@ -7,25 +7,37 @@ Lo corre la GitHub Action después de generar_fichas.py (que agrega al txt los t
 con TMDB). Solo usa la librería estándar. Las listas de palabras viven en scripts/clasificacion.json
 (copiadas de MoviesParser.kt y SeriesParser.kt de la app; editarlas acá de ahora en más).
 
-Salida en catalogo/ (texto plano: GitHub lo sirve comprimido, ~1,4 MB en total):
-  pelis.tsv      título, año, portada, stream, género, id_agregado, plataforma
-  series.tsv     título, año, portada, género, id_agregado, plataforma, cant_episodios
+También aplica lo que antes la app bajaba y recorría al abrir (fichas.json y portadas.json):
+portada final, plataforma de TMDB, nota, backdrop y deduplicación por id de TMDB.
+
+Salida en catalogo/ (texto plano: GitHub lo sirve comprimido):
+  pelis.tsv      título, año, portada, stream, género, id_agregado, plataforma, tmdb_id, nota_x10,
+                 plataforma_tmdb, póster_tmdb, backdrop_tmdb
+  series.tsv     título, año, portada, género, id_agregado, plataforma, cant_episodios, tmdb_id, nota_x10,
+                 plataforma_tmdb, póster_tmdb, backdrop_tmdb
   episodios.tsv  n°_serie, temporada, episodio, nombre, portada, stream
+  sinopsis.tsv   una línea por título: primero todas las películas y después todas las series, en el
+                 mismo orden que pelis.tsv y series.tsv (vacía = sin sinopsis). Se lee después del Inicio.
+plataforma_tmdb va aparte: la app la usa solo si ya tiene esa sección (Platforms.byId).
 
 Cada archivo empieza con dos líneas:
   #PSICO<TAB>1<TAB><cantidad de filas>      (formato y conteo para detectar descargas cortadas)
   #P<TAB>prefijo0<TAB>prefijo1...           (las URLs de stream se escriben "n:resto" = prefijo n + resto)
 Episodios: nombre vacío = "E" + episodio con dos dígitos; portada vacía = sin portada,
-"=" = la de la serie, otra cosa = URL propia.
+"=" = la de la serie (la final, con la de TMDB si la hay), otra cosa = URL propia.
 """
 import json
 import os
 import re
+import unicodedata
 
 TXT = os.environ.get("PSICO_TXT", "canales_psico_v4.txt")
 CLASIF = os.environ.get("PSICO_CLASIF", os.path.join(os.path.dirname(os.path.abspath(__file__)), "clasificacion.json"))
 SALIDA = os.environ.get("PSICO_SALIDA_CATALOGO", "catalogo")
-FORMATO = 1
+FICHAS = os.environ.get("PSICO_SALIDA_FICHAS", "fichas.json")
+PORTADAS = os.environ.get("PSICO_PORTADAS", "portadas.json")
+IMG = "https://image.tmdb.org/t/p"
+FORMATO = 2
 
 # Mismas expresiones que la app (Java: \s y \d solo ASCII, "." no cruza saltos de línea)
 SERIES_PATTERN = re.compile(r"^(.+?)\s*\((\d{4})\)\s*S\d{2}\s*.+\s*-\s*(S(\d{2})E(\d{2,3}))\s*-?\s*(.*)$", re.ASCII)
@@ -42,6 +54,46 @@ def stream_id(url):
         return 0
     n = int(m.group(1))
     return n if n < 2 ** 63 else 0
+
+
+def clave(titulo, anio):
+    """Igual que TrendingRepository.key de la app y clave() de generar_fichas.py."""
+    t = unicodedata.normalize("NFD", titulo.lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", " ", t).strip() + "|" + anio.strip()
+
+
+def leer_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def aplicar_tmdb(items, fichas, portadas, dedup):
+    """Lo que hacían applyTmdbPosters + applyFichas en MainViewModel, en el mismo orden."""
+    vistos = set()
+    out = []
+    for it in items:
+        k = clave(it["t"], it["y"])
+        it["l0"] = it["l"]  # portada original: los episodios que la comparten se escriben como "="
+        if k in portadas:
+            it["l"] = f"{IMG}/w342{portadas[k]}"
+        f = fichas.get(k)
+        tmdb, nota, pt, poster, sinopsis, backdrop = (list(f) + [0, 0, "", "", "", ""])[:6] if f else (0, 0, "", "", "", "")
+        if not it["l"] and poster:
+            it["l"] = f"{IMG}/w342{poster}"
+        # Pósters de TMDB del txt viejo vienen en 600x900: con 342 de ancho alcanza para una tarjeta
+        it["l"] = it["l"].replace("/t/p/w600_and_h900_bestv2/", "/t/p/w342/")
+        tmdb = int(tmdb or 0)
+        if dedup and tmdb > 0:
+            if tmdb in vistos:
+                continue
+            vistos.add(tmdb)
+        it.update(tmdb=tmdb, nota=int(nota or 0), pt=pt or "", pp=poster or "", bd=backdrop or "", ov=sinopsis or "")
+        out.append(it)
+    return out
 
 
 def has_ci(title, words):
@@ -275,10 +327,19 @@ def main():
     canales = leer_canales(TXT)
     pelis = Pelis(clasif["pelis"]).armar(canales)
     series = Series(clasif["series"]).armar(canales)
+    if os.environ.get("PSICO_DUMP_JSON"):  # antes de TMDB, para comparar contra los parsers de la app
+        with open(os.environ["PSICO_DUMP_JSON"] + "_m.json", "w", encoding="utf-8") as f:
+            json.dump(pelis, f, ensure_ascii=False)
+        with open(os.environ["PSICO_DUMP_JSON"] + "_s.json", "w", encoding="utf-8") as f:
+            json.dump(series, f, ensure_ascii=False)
+    fichas, portadas = leer_json(FICHAS), leer_json(PORTADAS)
+    pelis = aplicar_tmdb(pelis, fichas.get("m", {}), portadas.get("m", {}), dedup=True)
+    series = aplicar_tmdb(series, fichas.get("s", {}), portadas.get("s", {}), dedup=False)
     os.makedirs(SALIDA, exist_ok=True)
 
     pp = Prefijos()
-    filas = [(m["t"], m["y"], m["l"], pp.cod(m["s"]), m["g"], m["a"], m["p"]) for m in pelis]
+    filas = [(m["t"], m["y"], m["l"], pp.cod(m["s"]), m["g"], m["a"], m["p"],
+              m["tmdb"], m["nota"], m["pt"], m["pp"], m["bd"]) for m in pelis]
     escribir(os.path.join(SALIDA, "pelis.tsv"), filas, pp)
 
     ps = Prefijos()
@@ -288,18 +349,16 @@ def main():
         for season in s["s"]:
             for e in season["e"]:
                 nombre = "" if e["n"] == f"E{e['en']:02d}" else e["n"]
-                logo = "" if not e["l"] else ("=" if e["l"] == s["l"] else e["l"])
+                logo = "" if not e["l"] else ("=" if e["l"] in (s["l"], s["l0"]) else e["l"])
                 filas_e.append((i, e["sn"], e["en"], nombre, logo, ps.cod(e["s"])))
                 n += 1
-        filas_s.append((s["t"], s["y"], s["l"], s["sc"], s["a"], s["p"], n))
+        filas_s.append((s["t"], s["y"], s["l"], s["sc"], s["a"], s["p"], n,
+                        s["tmdb"], s["nota"], s["pt"], s["pp"], s["bd"]))
     escribir(os.path.join(SALIDA, "series.tsv"), filas_s, Prefijos())
     escribir(os.path.join(SALIDA, "episodios.tsv"), filas_e, ps)
-
-    if os.environ.get("PSICO_DUMP_JSON"):  # para comparar contra la app (AppCache)
-        with open(os.environ["PSICO_DUMP_JSON"] + "_m.json", "w", encoding="utf-8") as f:
-            json.dump(pelis, f, ensure_ascii=False)
-        with open(os.environ["PSICO_DUMP_JSON"] + "_s.json", "w", encoding="utf-8") as f:
-            json.dump(series, f, ensure_ascii=False)
+    escribir(os.path.join(SALIDA, "sinopsis.tsv"), [(x["ov"],) for x in pelis + series], Prefijos())
+    con_ficha = sum(1 for x in pelis + series if x["tmdb"])
+    print(f"fichas aplicadas: {con_ficha}")
     print(f"catálogo: {len(pelis)} películas, {len(series)} series, {len(filas_e)} episodios")
 
 
