@@ -7534,15 +7534,15 @@ Teresa (2010) S01 Teresa (2010) - S01E153|https://image.tmdb.org/t/p/w600_and_h9
 Ángel de la Guarda Mi Dulce Compañía (2005) S01 Ángel de la Guarda Mi Dulce Compañía (2005) - S01E112|https://image.tmdb.org/t/p/w600_and_h900_bestv2/fKPXIK077SqNR3S8tqRsa9pYNHS.jpg|https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXGhJTmFs_HM4Lr7nOIUsx-goACCgEn8tkKwkWpKJWxFH#.mp4
 Ángel de la Guarda Mi Dulce Compañía (2005) S01 Ángel de la Guarda Mi Dulce Compañía (2005) - S01E113|https://image.tmdb.org/t/p/w600_and_h900_bestv2/fKPXIK077SqNR3S8tqRsa9pYNHS.jpg|https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXGhJTmFs_HM4Lr7nOIUsx-haldhM0FSC171meKCYHFfX#.mp4
 #S 📺 SERIES - OTROS
-#Amor (2026) S01 #Amor (2026) - S01E01||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478831.mp4
-#Amor (2026) S01 #Amor (2026) - S01E02||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478832.mp4
-#Amor (2026) S01 #Amor (2026) - S01E03||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478833.mp4
-#Amor (2026) S01 #Amor (2026) - S01E04||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478834.mp4
-#Amor (2026) S01 #Amor (2026) - S01E05||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478835.mp4
-#Amor (2026) S01 #Amor (2026) - S01E06||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478836.mp4
-#Todas. Debanhi, una historia de redes (2025) S01 #Todas. Debanhi, una historia de redes (2025) - S01E01||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/492124.mp4
-#Todas. Debanhi, una historia de redes (2025) S01 #Todas. Debanhi, una historia de redes (2025) - S01E02||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/492125.mp4
-#Todas. Debanhi, una historia de redes (2025) S01 #Todas. Debanhi, una historia de redes (2025) - S01E03||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/492126.mp4
+Amor (2026) S01 Amor (2026) - S01E01||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478831.mp4
+Amor (2026) S01 Amor (2026) - S01E02||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478832.mp4
+Amor (2026) S01 Amor (2026) - S01E03||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478833.mp4
+Amor (2026) S01 Amor (2026) - S01E04||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478834.mp4
+Amor (2026) S01 Amor (2026) - S01E05||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478835.mp4
+Amor (2026) S01 Amor (2026) - S01E06||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/478836.mp4
+Todas. Debanhi, una historia de redes (2025) S01 Todas. Debanhi, una historia de redes (2025) - S01E01||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/492124.mp4
+Todas. Debanhi, una historia de redes (2025) S01 Todas. Debanhi, una historia de redes (2025) - S01E02||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/492125.mp4
+Todas. Debanhi, una historia de redes (2025) S01 Todas. Debanhi, una historia de redes (2025) - S01E03||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/492126.mp4
 009-1 (2006) S01 009-1 (2006) - S01E01||http://elpapanatas.space:8080/series/12jorgecalix2204/ZcEs5sSEE5/652037.mkv
 009-1 (2006) S01 009-1 (2006) - S01E02||http://elpapanatas.space:8080/series/12jorgecalix2204/ZcEs5sSEE5/652038.mkv
 009-1 (2006) S01 009-1 (2006) - S01E03||http://elpapanatas.space:8080/series/12jorgecalix2204/ZcEs5sSEE5/652039.mkv
@@ -117051,7 +117051,7 @@ Zuzubalandia: La película (2024)||https://velive.lat:443/movie/manfredstv/ffutN
 विजय 69 (Vijay 69) (2024)||https://reborned.cc:8443/play/Rg0ePHAWGxGUBeK5CjuEnF9vnTSrxlSS4Hbb7SL4JXpkg1jRaZxqWmpRHY6Rk-_2#.mkv
 ハピネス (2024)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/165330.mp4
 #S 🎬 PELICULAS - ESTRENOS 2025
-#SalveRosa (2025)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/448877.mp4
+SalveRosa (2025)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/448877.mp4
 $10 (2025)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/281887.mkv
 06263 (2025)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/558272.mp4
 07004 (2025)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/558280.mp4
@@ -119710,14 +119710,14 @@ Una Estrella en el Paraíso (2015)|http://mundo2.pro:80/images/48fc26a72132b4777
 Wolfwalkers: Espíritu de lobo (2020)|http://mundo2.pro:80/images/9c1fe0f1a8ba531c9da61285bef250d3.jpg|http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/542910.mkv
 ¡Feliz Halloween, Scooby Doo! (2020)|https://image.tmdb.org/t/p/w600_and_h900_bestv2/vDKCG4Qt8Tm0ot5zOVSVwZRR3Yc.jpg|http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/547795.mkv
 #S 🎬 PELICULAS - OTRAS
-#57 (2017)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/558267.mp4
-#Aquíestoy (2020)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/30472.mkv
-#Chef (2014)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/551982.mkv
-#FBF (2022)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/545094.mp4
-#Float (2022)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/553989.mp4
-#LoveGoals (2022)||https://reborned.cc:8443/play/Rg0ePHAWGxGUBeK5CjuEnF9vnTSrxlSS4Hbb7SL4JXpYDYWkCCq--C6HGcqiE8MX#.mkv
-#TeSigo (2020)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/551983.mkv
-#Vivo (2020)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/544690.mp4
+57 (2017)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/558267.mp4
+Aquíestoy (2020)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/30472.mkv
+Chef (2014)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/551982.mkv
+FBF (2022)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/545094.mp4
+Float (2022)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/553989.mp4
+LoveGoals (2022)||https://reborned.cc:8443/play/Rg0ePHAWGxGUBeK5CjuEnF9vnTSrxlSS4Hbb7SL4JXpYDYWkCCq--C6HGcqiE8MX#.mkv
+TeSigo (2020)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/551983.mkv
+Vivo (2020)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/544690.mp4
 '71 (2014)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/551984.mp4
 007: Quantum (2008)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/556861.mkv
 01 - La Monja (2018)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/557610.mkv
@@ -138951,14 +138951,14 @@ Black Snow (2023) S01 Black Snow (2023) - S01E03 - Ezequiel||https://velive.lat:
 Black Snow (2023) S01 Black Snow (2023) - S01E04 - Los niños perdidos||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/220593.mp4
 Black Snow (2023) S01 Black Snow (2023) - S01E05 - Azúcar Azúcar||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/220594.mp4
 Black Snow (2023) S01 Black Snow (2023) - S01E06 - Los espíritus hablan||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/220595.mp4
-#blackAF (2020) S01 #blackAF (2020) - S01E01||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBPfAH161wSmrWebv196jCHS#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E02||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBN7R4SkVqNNm1w4ZVqrWkZ7#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E03||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBOJSSRUDv8wQKD5b-ExTcl2#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E04||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBPYbPYJPMay2JBe4BXZ_kYK#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E05||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBPjoYXMC0m7D7m0xZhlMT-a#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E06||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBP0pT4p1ZeqQP7INxi7w0_B#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E07||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBO24ewwjkZSy1SBh2d6ALXB#.mkv
-#blackAF (2020) S01 #blackAF (2020) - S01E08||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBNDPTGij_ODxwh-pjC5gzkC#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E01||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBPfAH161wSmrWebv196jCHS#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E02||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBN7R4SkVqNNm1w4ZVqrWkZ7#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E03||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBOJSSRUDv8wQKD5b-ExTcl2#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E04||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBPYbPYJPMay2JBe4BXZ_kYK#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E05||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBPjoYXMC0m7D7m0xZhlMT-a#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E06||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBP0pT4p1ZeqQP7INxi7w0_B#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E07||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBO24ewwjkZSy1SBh2d6ALXB#.mkv
+blackAF (2020) S01 blackAF (2020) - S01E08||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXOep7lmFV5W6X5jnjHHDkBNDPTGij_ODxwh-pjC5gzkC#.mkv
 Blend S (2017) S01 Blend S (2017) - S01E01||http://ltv.ddns.net:8080/series/DIAZNUEVO/WTc3saZkaY/109559.mkv
 Blend S (2017) S01 Blend S (2017) - S01E02||http://ltv.ddns.net:8080/series/DIAZNUEVO/WTc3saZkaY/109561.mkv
 Blend S (2017) S01 Blend S (2017) - S01E03||http://ltv.ddns.net:8080/series/DIAZNUEVO/WTc3saZkaY/109563.mkv
@@ -139063,8 +139063,8 @@ Bosque adentro (2020) S01 Bosque adentro (2020) - S01E03||http://ltv.ddns.net:80
 Bosque adentro (2020) S01 Bosque adentro (2020) - S01E04||http://ltv.ddns.net:8080/series/DIAZNUEVO/WTc3saZkaY/36194.mkv
 Bosque adentro (2020) S01 Bosque adentro (2020) - S01E05||http://ltv.ddns.net:8080/series/DIAZNUEVO/WTc3saZkaY/36195.mkv
 Bosque adentro (2020) S01 Bosque adentro (2020) - S01E06||http://ltv.ddns.net:8080/series/DIAZNUEVO/WTc3saZkaY/36196.mkv
-#BringBackAlice (2023) S01 #BringBackAlice (2023) - S01E01||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/232635.mkv
-#BringBackAlice (2023) S01 #BringBackAlice (2023) - S01E02||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/232636.mkv
+BringBackAlice (2023) S01 BringBackAlice (2023) - S01E01||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/232635.mkv
+BringBackAlice (2023) S01 BringBackAlice (2023) - S01E02||https://velive.lat:443/series/manfredstv/ffutNGsQwEQF/232636.mkv
 Buffy the Vampire Slayer: Season 8 Motion Comic (2010) S01 Buffy the Vampire Slayer: Season 8 Motion Comic (2010) - S01E01||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXPiAZZYlacOYte9ou_ZSk_gLfsNNTFXX7KqtIJ_YVOdK#.mkv
 Buffy the Vampire Slayer: Season 8 Motion Comic (2010) S01 Buffy the Vampire Slayer: Season 8 Motion Comic (2010) - S01E02||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXPiAZZYlacOYte9ou_ZSk_gqMl1EdANfMfZhM3SPLZ-Q#.mkv
 Buffy the Vampire Slayer: Season 8 Motion Comic (2010) S01 Buffy the Vampire Slayer: Season 8 Motion Comic (2010) - S01E03||https://reborned.cc:8443/play/klHxj_Br8XQVwwYOLboMXPiAZZYlacOYte9ou_ZSk_hiZLjYkAWPEOR44WNutid-#.mkv
@@ -174379,7 +174379,7 @@ Re Member (2022)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/203742.mp4
 Reach Capacity (2020)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/231542.mkv
 Ready to Rumble (2000)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/204036.mp4
 Realidad virtual (2021)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/200880.mkv
-#REALITYHIGH ( (2017)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/545780.mp4
+REALITYHIGH ( (2017)||http://elpapanatas.space:8080/movie/12jorgecalix2204/ZcEs5sSEE5/545780.mp4
 Reborn (2018)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/203879.mp4
 REC 3 El comienzo (2012)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/239550.mkv
 Recovery (2016)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/204043.mp4
@@ -174639,7 +174639,7 @@ Spoor (2003)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/204579.mp4
 Spring (2014)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/196804.mkv
 Spy Kids All the Time in the World (2011)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/205948.mp4
 Spycies (2020)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/204587.mp4
-#SquadGoals (2018)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/296704.mkv
+SquadGoals (2018)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/296704.mkv
 Squared Love (2009)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/204605.mp4
 Stalked by a Prince (2022)||https://velive.lat:443/movie/manfredstv/ffutNGsQwEQF/287651.mkv
 Standing Up Falling Down (2020)||http://ltv.ddns.net:8080/movie/DIAZNUEVO/WTc3saZkaY/204588.mp4

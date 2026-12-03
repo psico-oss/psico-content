@@ -58,7 +58,7 @@ PLATAFORMAS = [
     ("universal", ("universal plus", "universal+")),
     ("peacock", ("peacock", "peacock premium")),
     ("hulu", ("hulu",)),
-    ("mgm", ("mgm plus", "mgm+", "mgm amazon channel")),
+    ("mgm", ("mgm plus", "mgm+")),  # "MGM+ Amazon Channel" cae en Prime Video
     ("lionsgate", ("lionsgate plus", "lionsgate+", "starz", "starzplay")),
     ("pluto", ("pluto tv",)),
     ("claro", ("claro video",)),
@@ -264,6 +264,8 @@ def plataforma(tipo, tmdb_id, token):
         flat = (d.get(region) or {}).get("flatrate") or []
         nombres = [norm(p.get("provider_name") or "") for p in sorted(flat, key=lambda p: p.get("display_priority", 99))]
         for nombre in nombres:
+            if nombre.endswith("amazon channel"):
+                return "prime"  # canales de Amazon (MGM+, Looke, Sony One...): dentro de Prime Video
             for pid, alias in PLATAFORMAS:
                 if any(nombre == norm(a) or nombre.startswith(norm(a) + " ") for a in alias):
                     return pid
