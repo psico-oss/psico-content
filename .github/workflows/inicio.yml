@@ -47,7 +47,7 @@ jobs:
 
       - name: Publicar JSON y catálogo si cambiaron
         run: |
-          for f in inicio.json episodios.json portadas.json fichas.json anios.json canales_psico_v4.txt catalogo/pelis.tsv catalogo/series.tsv catalogo/episodios.tsv; do [ -f "$f" ] && git add "$f"; done
+          for f in inicio.json episodios.json portadas.json fichas.json anios.json canales_psico_v4.txt catalogo/pelis.tsv catalogo/series.tsv catalogo/episodios.tsv catalogo/sinopsis.tsv; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then
             echo "inicio.json sin cambios"
             exit 0
