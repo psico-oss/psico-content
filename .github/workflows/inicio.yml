@@ -37,13 +37,13 @@ jobs:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: python3 scripts/generar_fichas.py
 
-      - name: Catálogo pre-armado para la app (catalogo/*.tsv)
-        run: python3 scripts/generar_catalogo.py
-
       - name: Cruzar tendencias TMDB con el catálogo
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: python3 scripts/generar_inicio.py
+
+      - name: Catálogo pre-armado para la app (catalogo/*.tsv; usa fichas.json y portadas.json de los pasos anteriores)
+        run: python3 scripts/generar_catalogo.py
 
       - name: Publicar JSON y catálogo si cambiaron
         run: |
