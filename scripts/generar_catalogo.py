@@ -43,6 +43,7 @@ CLASIF = os.environ.get("PSICO_CLASIF", os.path.join(os.path.dirname(os.path.abs
 SALIDA = os.environ.get("PSICO_SALIDA_CATALOGO", "catalogo")
 FICHAS = os.environ.get("PSICO_SALIDA_FICHAS", "fichas.json")
 PORTADAS = os.environ.get("PSICO_PORTADAS", "portadas.json")
+TRADUCCIONES = os.environ.get("PSICO_TRADUCCIONES", "traducciones.json")
 IMG = "https://image.tmdb.org/t/p"
 FORMATO = 2
 
@@ -98,7 +99,7 @@ def url_poster(p):
     return p if p.startswith("http") else f"{IMG}/w342{p}"
 
 
-def aplicar_tmdb(items, fichas, portadas, dedup, adultos=frozenset(), serie=False):
+def aplicar_tmdb(items, fichas, portadas, dedup, adultos=frozenset(), serie=False, traducciones=None):
     """Lo que hacían applyTmdbPosters + applyFichas en MainViewModel, en el mismo orden."""
     vistos = set()
     out = []
@@ -121,6 +122,7 @@ def aplicar_tmdb(items, fichas, portadas, dedup, adultos=frozenset(), serie=Fals
             if tmdb in vistos:
                 continue
             vistos.add(tmdb)
+        sinopsis = sinopsis or (traducciones or {}).get(k, "")
         it.update(tmdb=tmdb, nota=int(nota or 0), pt=pt or "", pp="" if (poster or "").startswith("http") else (poster or ""), bd=backdrop or "", ov=sinopsis or "",
                   gn=generos_finales(generos, it["sc"] if serie else it["g"], serie))
         if f:
@@ -387,9 +389,11 @@ def main():
     fuera = antes - len(pelis) - len(series) + \
         sum(1 for x in pelis if clave(x["t"], x["y"]) in adultos_m) + \
         sum(1 for x in series if clave(x["t"], x["y"]) in adultos_s)
-    pelis = aplicar_tmdb(pelis, fichas.get("m", {}), portadas.get("m", {}), dedup=True, adultos=adultos_m)
+    trad = leer_json(TRADUCCIONES)  # sinopsis traducidas del inglés (ver completar_ingles.py)
+    pelis = aplicar_tmdb(pelis, fichas.get("m", {}), portadas.get("m", {}), dedup=True, adultos=adultos_m,
+                         traducciones=trad.get("m"))
     series = aplicar_tmdb(series, fichas.get("s", {}), portadas.get("s", {}), dedup=False, adultos=adultos_s,
-                          serie=True)
+                          serie=True, traducciones=trad.get("s"))
     print(f"adultos fuera del catálogo: {fuera}")
     os.makedirs(SALIDA, exist_ok=True)
 
