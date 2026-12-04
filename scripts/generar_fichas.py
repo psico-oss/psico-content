@@ -11,9 +11,16 @@ Pasos:
    (caché en anios.json) y reescribe el bloque final de canales_psico_v4.txt que empieza en
    la línea MARCA. Solo entran títulos con año >= ANIO_MIN y que no estén ya en el catálogo.
 2. fichas.json: {"version": 1, "m": {clave: [tmdb_id, nota_x10, "plataforma", "/poster.jpg", "sinopsis",
-   "/backdrop.jpg"]}, "s": {...},
-   "nf": ["m|clave", ...]}. Clave = TrendingRepository.key(título, año).
+   "/backdrop.jpg", "géneros", "fuente"]}, "s": {...}, "nf": ["m|clave", ...], "nf2": [...], "ad": [...]}.
+   Clave = TrendingRepository.key(título, año).
    plataforma: netflix | hbo | prime | disney | paramount | apple | crunchyroll | "" (ninguna).
+   géneros: ids de TMDB separados por coma ("27,53"). fuente: "" = TMDB, "wiki" = Wikipedia.
+   nf: TMDB no lo encontró con el título tal cual; nf2: tampoco con el título limpio ni en Wikipedia;
+   ad: contenido adulto según TMDB (generar_catalogo.py lo saca del catálogo).
+3. Completar fichas (géneros, sinopsis y póster que falten): detalle de TMDB con traducciones
+   (es-MX -> es-ES -> otro español) y, si sigue sin sinopsis o póster, Wikipedia en español
+   (artículo enlazado desde Wikidata). Los que TMDB no encuentra se buscan con el título limpio
+   ("en 60FPS", "(CAM)", "- CAS", "24 - ..." fuera) y, si no, directamente en Wikipedia.
 """
 import json
 import os
@@ -32,6 +39,9 @@ SIN_ANIO = os.environ.get("PSICO_SIN_ANIO", "sin_anio.txt")
 ANIOS = os.environ.get("PSICO_ANIOS", "anios.json")
 SALIDA = os.environ.get("PSICO_SALIDA_FICHAS", "fichas.json")
 MAX_CONSULTAS = int(os.environ.get("TMDB_MAX_FICHAS", "15000"))  # títulos por corrida; el resto sigue en la próxima
+MAX_DETALLES = int(os.environ.get("TMDB_MAX_DETALLES", "30000"))  # fichas a completar por corrida (géneros, sinopsis)
+MAX_REINTENTOS = int(os.environ.get("TMDB_MAX_REINTENTOS", "3000"))  # títulos no encontrados a reintentar por corrida
+WIKI_HILOS = 4  # Wikipedia pide no martillar la API
 HILOS = int(os.environ.get("TMDB_HILOS", "8"))
 ANIO_MIN = 2000
 MAX_OV = 220            # sinopsis recortada para que el JSON no pese de más
@@ -80,6 +90,20 @@ def norm(t: str) -> str:
 
 def clave(titulo: str, anio: str) -> str:
     return f"{norm(titulo)}|{anio.strip()}"
+
+
+WIKI_UA = "PsicoCatalogo/1.0 (catalogo privado; GitHub Actions; python-urllib)"
+
+
+def http_json(url, headers):
+    for intento in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or intento == 3:
+                raise
+            time.sleep(2 * (intento + 1))
 
 
 def tmdb_get(ruta: str, token: str, **params):
@@ -168,6 +192,164 @@ def buscar(tipo, titulo, anio, token, estricto=False):
         if r:
             return r
     return None
+
+
+# ─── títulos sucios ──────────────────────────────────────────────────────────
+
+# Agregados del proveedor que no son parte del título y hacen fallar la búsqueda en TMDB
+_RUIDO = [
+    r"^\s*\d{1,3}\s*(?:\.-|\.|-|–)\s+",                      # "24 - Scooby-Doo", "9.- El Aro"
+    r"\b(?:en|el|a)?\s*60\s*fps\b",                          # "Kung Fu Panda en 60FPS"
+    r"\((?:cam|ts|hdcam|hd|4k|3d|d|c|lat|latino|cast|sub|esp|extendida)\)",
+    r"\s+-\s*(?:cas|cast|lat|latino|sub|esp|castellano)\s*$",
+    r"\b(?:doblada|doblado|subtitulada|subtitulado|version extendida|versi[oó]n extendida|"
+    r"sin censura|remasterizada|hd|4k|3d|full hd)\b",
+]
+_RUIDO_RX = [re.compile(x, re.IGNORECASE) for x in _RUIDO]
+_ROMANOS = {"ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6"}
+
+
+def variantes_titulo(titulo: str):
+    """Títulos alternativos para buscar, del más parecido al original al más recortado."""
+    vistos, out = set(), []
+
+    def sumar(t):
+        t = re.sub(r"\s{2,}", " ", t).strip(" -:·.,")
+        if t and norm(t) not in vistos:
+            vistos.add(norm(t))
+            out.append(t)
+
+    limpio = titulo
+    for rx in _RUIDO_RX:
+        limpio = rx.sub(" ", limpio)
+    sumar(limpio)
+    for parte in re.split(r"\s+aka\s+", limpio, flags=re.IGNORECASE)[1:]:  # "Barbie Mermaidia aka ..."
+        sumar(parte)
+    # "Parte 2" -> "2" y números romanos -> arábigos ("Rocky II" -> "Rocky 2")
+    sumar(re.sub(r"\bparte\s+(\d+)\b", r"\1", limpio, flags=re.IGNORECASE))
+    sumar(re.sub(r"\b(" + "|".join(_ROMANOS) + r")\b", lambda m: _ROMANOS[m.group(1).lower()], limpio,
+                 flags=re.IGNORECASE))
+    # Sin subtítulo: "Alienoid Parte 2 - Regreso al futuro" -> "Alienoid Parte 2"
+    for sep in (" - ", ": "):
+        if sep in limpio:
+            sumar(limpio.split(sep)[0])
+            sumar(limpio.split(sep, 1)[1])
+    return out
+
+
+def buscar_flexible(tipo, titulo, anio, token):
+    """Segunda oportunidad para lo que TMDB no encontró: títulos limpios, también en inglés y con
+    contenido adulto incluido (para poder sacarlo del catálogo). Devuelve (resultado, es_adulto)."""
+    campos = ("title", "original_title", "release_date") if tipo == "movie" else \
+             ("name", "original_name", "first_air_date")
+    campo_anio = "year" if tipo == "movie" else "first_air_date_year"
+    for t in variantes_titulo(titulo):
+        for idioma in (IDIOMA, "en-US"):
+            for a in (anio, ""):
+                params = {"query": t, "language": idioma, "include_adult": "true"}
+                if a:
+                    params[campo_anio] = a
+                res = tmdb_get(f"/search/{tipo}", token, **params).get("results", [])
+                r = elegir(res, t, anio, *campos, estricto=True)
+                if r and not a:
+                    f = (r.get(campos[2]) or "")[:4]
+                    if anio and f.isdigit() and abs(int(f) - int(anio)) > 1:
+                        r = None  # sin filtrar por año solo vale si el año coincide a ±1
+                if r:
+                    return r, bool(r.get("adult"))
+    return None, False
+
+
+# ─── detalle de TMDB y Wikipedia ─────────────────────────────────────────────
+
+def recortar(texto: str) -> str:
+    texto = re.sub(r"\s+", " ", texto or "").strip()
+    if len(texto) > MAX_OV:
+        texto = texto[:MAX_OV].rsplit(" ", 1)[0] + "…"
+    return texto
+
+
+def detalle(tipo, tmdb_id, token):
+    """Géneros, sinopsis en el mejor español disponible, póster y id de Wikidata."""
+    d = tmdb_get(f"/{tipo}/{tmdb_id}", token, append_to_response="translations,external_ids")
+    generos = ",".join(str(g["id"]) for g in d.get("genres") or [])
+    ov = (d.get("overview") or "").strip()
+    if not ov:
+        trad = (d.get("translations") or {}).get("translations") or []
+        es = [t for t in trad if t.get("iso_639_1") == "es"]
+        es.sort(key=lambda t: {"MX": 0, "ES": 1}.get(t.get("iso_3166_1"), 2))
+        ov = next(((t.get("data") or {}).get("overview", "").strip() for t in es
+                   if (t.get("data") or {}).get("overview", "").strip()), "")
+    qid = (d.get("external_ids") or {}).get("wikidata_id") or ""
+    return generos, recortar(ov), d.get("poster_path") or "", d.get("backdrop_path") or "", qid
+
+
+def wiki_get(host, **params):
+    params.update(format="json", formatversion="2")
+    return http_json(f"https://{host}/w/api.php?{urllib.parse.urlencode(params)}", {"User-Agent": WIKI_UA})
+
+
+def wiki_titulos(qids):
+    """{qid: título del artículo en es.wikipedia} (de a 50 por consulta)."""
+    out = {}
+    qids = sorted(set(q for q in qids if q))
+    for i in range(0, len(qids), 50):
+        try:
+            d = wiki_get("www.wikidata.org", action="wbgetentities", ids="|".join(qids[i:i + 50]),
+                         props="sitelinks", sitefilter="eswiki")
+        except Exception:  # noqa: BLE001
+            continue
+        for q, e in (d.get("entities") or {}).items():
+            t = ((e.get("sitelinks") or {}).get("eswiki") or {}).get("title")
+            if t:
+                out[q] = t
+    return out
+
+
+_SECCIONES = re.compile(r"^==\s*(sinopsis|argumento|trama|resumen|premisa|historia)\s*==\s*$",
+                        re.IGNORECASE | re.MULTILINE)
+
+
+def wiki_pagina(titulo):
+    """(sinopsis, url del póster) de un artículo de es.wikipedia. Prefiere la sección Sinopsis/Argumento;
+    si no hay, usa la introducción."""
+    d = wiki_get("es.wikipedia.org", action="query", prop="extracts|pageimages", titles=titulo,
+                 explaintext="1", exsectionformat="wiki", redirects="1", piprop="thumbnail", pithumbsize="342")
+    paginas = (d.get("query") or {}).get("pages") or []
+    if not paginas or paginas[0].get("missing"):
+        return "", ""
+    p = paginas[0]
+    texto = p.get("extract") or ""
+    m = _SECCIONES.search(texto)
+    if m:
+        cuerpo = texto[m.end():]
+        cuerpo = re.split(r"^==", cuerpo, maxsplit=1, flags=re.MULTILINE)[0]
+    else:
+        cuerpo = re.split(r"^==", texto, maxsplit=1, flags=re.MULTILINE)[0]
+    poster = ((p.get("thumbnail") or {}).get("source") or "")
+    return recortar(cuerpo), poster
+
+
+def wiki_buscar(tipo, titulo, anio):
+    """Último recurso para lo que TMDB no tiene: artículo de es.wikipedia cuyo título coincide y que
+    menciona el año. Devuelve (sinopsis, póster) o ("", "")."""
+    tipo_es = "película" if tipo == "movie" else "serie"
+    for t in variantes_titulo(titulo):
+        try:
+            d = wiki_get("es.wikipedia.org", action="query", list="search", srsearch=f"{t} {anio} {tipo_es}",
+                         srlimit="5", srprop="")
+        except Exception:  # noqa: BLE001
+            return "", ""
+        for r in (d.get("query") or {}).get("search") or []:
+            base = re.sub(r"\s*\(.*\)\s*$", "", r.get("title") or "")
+            if norm(base) != norm(t):
+                continue
+            ov, poster = wiki_pagina(r["title"])
+            if anio and anio not in (ov + (r.get("title") or "")):
+                continue  # mismo nombre pero otra obra
+            if ov or poster:
+                return ov, poster
+    return "", ""
 
 
 # ─── 1. títulos sin año ──────────────────────────────────────────────────────
@@ -274,14 +456,116 @@ def plataforma(tipo, tmdb_id, token):
     return normalizar_plataforma(otro)
 
 
+def armar_ficha(tipo, r, token):
+    """[tmdb_id, nota_x10, plataforma, póster, sinopsis, backdrop] a partir de un resultado de búsqueda."""
+    votos = r.get("vote_count") or 0
+    nota = round((r.get("vote_average") or 0) * 10) if votos >= MIN_VOTOS else 0
+    return [r["id"], nota, plataforma(tipo, r["id"], token), r.get("poster_path") or "",
+            recortar(r.get("overview") or ""), r.get("backdrop_path") or ""]
+
+
+def reintentar_no_encontrados(peliculas, series, m, s, nf, nf2, ad, token):
+    """Lo que TMDB no encontró con el título tal cual: título limpio, inglés, adulto; si no, Wikipedia."""
+    lote = [x for x in sorted(nf) if x not in nf2][:MAX_REINTENTOS]
+
+    def resolver(x):
+        t, k = x.split("|", 1)
+        cat = peliculas if t == "m" else series
+        if k not in cat:
+            return x, None
+        titulo, anio = cat[k]
+        tipo = "movie" if t == "m" else "tv"
+        try:
+            r, adulto = buscar_flexible(tipo, titulo, anio, token)
+            if r:
+                return x, ("adulto",) if adulto else ("tmdb", armar_ficha(tipo, r, token))
+            ov, poster = wiki_buscar(tipo, titulo, anio)
+            if ov or poster:
+                return x, ("wiki", [0, 0, "", poster, ov, "", "", "wiki"])
+            return x, ("nada",)
+        except Exception:  # noqa: BLE001  (se reintenta en la próxima corrida)
+            return x, None
+
+    cuenta = {"tmdb": 0, "wiki": 0, "adulto": 0, "nada": 0}
+    with ThreadPoolExecutor(max_workers=WIKI_HILOS) as ex:
+        for x, res in ex.map(resolver, lote):
+            if res is None:
+                continue
+            cuenta[res[0]] += 1
+            t, k = x.split("|", 1)
+            if res[0] == "nada":
+                nf2.add(x)
+                continue
+            nf.discard(x)
+            if res[0] == "adulto":
+                ad.add(x)
+            else:
+                (m if t == "m" else s)[k] = res[1]
+    print(f"Reintentos: {len(lote)} títulos sin TMDB -> {cuenta}")
+
+
+def completar_fichas(m, s, token):
+    """Géneros para todas las fichas y sinopsis/póster de respaldo (otro español de TMDB o Wikipedia).
+    Una ficha completa tiene 8 campos: [..., backdrop, "géneros", "fuente"]."""
+    lote = [(t, k) for t, d in (("m", m), ("s", s)) for k, v in d.items()
+            if len(v) < 8 and int(v[0] or 0) > 0][:MAX_DETALLES]
+
+    def resolver(tk):
+        t, k = tk
+        v = (m if t == "m" else s)[k]
+        try:
+            return tk, detalle("movie" if t == "m" else "tv", v[0], token)
+        except Exception:  # noqa: BLE001
+            return tk, None
+
+    sin_texto = {}  # (t, k) -> qid de Wikidata, para lo que sigue sin sinopsis o sin póster
+    with ThreadPoolExecutor(max_workers=HILOS) as ex:
+        for (t, k), d in ex.map(resolver, lote):
+            if d is None:
+                continue
+            generos, ov, poster, backdrop, qid = d
+            v = (m if t == "m" else s)[k]
+            v[:] = (list(v) + [0, 0, "", "", "", "", "", ""])[:6] + [generos, ""]
+            v[4] = v[4] or ov
+            v[3] = v[3] or poster
+            v[5] = v[5] or backdrop
+            if (not v[4] or not v[3]) and qid:
+                sin_texto[(t, k)] = qid
+
+    articulos = wiki_titulos(sin_texto.values())
+
+    def de_wiki(tk):
+        try:
+            return tk, wiki_pagina(articulos[sin_texto[tk]])
+        except Exception:  # noqa: BLE001
+            return tk, ("", "")
+
+    pendientes = [tk for tk in sin_texto if sin_texto[tk] in articulos]
+    rellenos = 0
+    with ThreadPoolExecutor(max_workers=WIKI_HILOS) as ex:
+        for (t, k), (ov, poster) in ex.map(de_wiki, pendientes):
+            v = (m if t == "m" else s)[k]
+            usado = False
+            if not v[4] and ov:
+                v[4], usado = ov, True
+            if not v[3] and poster:
+                v[3], usado = poster, True
+            if usado:
+                v[7] = "wiki"
+                rellenos += 1
+    print(f"Detalles: {len(lote)} fichas completadas, {len(pendientes)} con artículo en Wikipedia, "
+          f"{rellenos} rellenadas desde Wikipedia")
+
+
 def generar_fichas(token):
     with open(TXT, encoding="utf-8") as f:
         peliculas, series = leer_catalogo(f.read().split("\n"))
     anterior = leer_json(SALIDA)
     m, s = dict(anterior.get("m") or {}), dict(anterior.get("s") or {})
     nf = set(anterior.get("nf") or [])
-    pendientes = [("m", k) for k in peliculas if k not in m and f"m|{k}" not in nf] + \
-                 [("s", k) for k in series if k not in s and f"s|{k}" not in nf]
+    nf2, ad = set(anterior.get("nf2") or []), set(anterior.get("ad") or [])
+    pendientes = [("m", k) for k in peliculas if k not in m and f"m|{k}" not in nf and f"m|{k}" not in ad] + \
+                 [("s", k) for k in series if k not in s and f"s|{k}" not in nf and f"s|{k}" not in ad]
     # Primero lo más nuevo (más visto en la app)
     pendientes.sort(key=lambda tk: (peliculas if tk[0] == "m" else series)[tk[1]][1], reverse=True)
     lote = pendientes[:MAX_CONSULTAS]
@@ -292,15 +576,7 @@ def generar_fichas(token):
         tipo = "movie" if t == "m" else "tv"
         try:
             r = buscar(tipo, titulo, anio, token)
-            if not r:
-                return tk, ""
-            votos = r.get("vote_count") or 0
-            nota = round((r.get("vote_average") or 0) * 10) if votos >= MIN_VOTOS else 0
-            ov = (r.get("overview") or "").strip()
-            if len(ov) > MAX_OV:
-                ov = ov[:MAX_OV].rsplit(" ", 1)[0] + "…"
-            return tk, [r["id"], nota, plataforma(tipo, r["id"], token), r.get("poster_path") or "",
-                        ov, r.get("backdrop_path") or ""]
+            return tk, armar_ficha(tipo, r, token) if r else ""
         except Exception:  # noqa: BLE001  (se reintenta en la próxima corrida)
             return tk, None
 
@@ -312,6 +588,8 @@ def generar_fichas(token):
                 (m if t == "m" else s)[k] = ficha
             else:
                 nf.add(f"{t}|{k}")
+    reintentar_no_encontrados(peliculas, series, m, s, nf, nf2, ad, token)
+    completar_fichas(m, s, token)
     # Reaplicar el agrupamiento de plataformas a las fichas guardadas
     for d in (m, s):
         for v in d.values():
@@ -321,13 +599,13 @@ def generar_fichas(token):
     m = {k: v for k, v in m.items() if k in peliculas}
     s = {k: v for k, v in s.items() if k in series}
     print(f"Fichas: {len(lote)} consultas, {len(m)} películas y {len(s)} series, "
-          f"{len(pendientes) - len(lote)} pendientes")
+          f"{len(pendientes) - len(lote)} pendientes, {len(ad)} adultas fuera del catálogo")
     conteo = {}
     for f in list(m.values()) + list(s.values()):
         conteo[f[2] or "(ninguna)"] = conteo.get(f[2] or "(ninguna)", 0) + 1
     print("Plataformas:", dict(sorted(conteo.items(), key=lambda kv: -kv[1])))
-    nuevo = {"version": 1, "m": m, "s": s, "nf": sorted(nf)}
-    if {k: anterior.get(k) for k in ("m", "s", "nf")} != {k: nuevo[k] for k in ("m", "s", "nf")}:
+    nuevo = {"version": 1, "m": m, "s": s, "nf": sorted(nf), "nf2": sorted(nf2), "ad": sorted(ad)}
+    if {k: anterior.get(k) for k in nuevo if k != "version"} != {k: nuevo[k] for k in nuevo if k != "version"}:
         escribir_json(SALIDA, nuevo)
 
 
