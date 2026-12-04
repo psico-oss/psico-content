@@ -15,6 +15,13 @@ Salida en catalogo/ (texto plano: GitHub lo sirve comprimido):
                  plataforma_tmdb, póster_tmdb, backdrop_tmdb
   series.tsv     título, año, portada, género, id_agregado, plataforma, cant_episodios, tmdb_id, nota_x10,
                  plataforma_tmdb, póster_tmdb, backdrop_tmdb
+  generos.tsv    como sinopsis.tsv (mismo orden, una línea por título): géneros reales. Va aparte porque
+                 la app instalada rechaza filas con columnas de más.
+"género" de pelis/series.tsv es la sección de la app (palabras clave: "Estrenos 2026", "Terror"...);
+generos.tsv tiene los géneros reales, ids de TMDB separados por coma ("27,53"), para mostrar y filtrar. Si TMDB no tiene
+géneros se deduce uno de la sección (Terror -> 27). Las series de terror suman 27 aunque TMDB no lo use
+para TV. Los pósters pueden ser una ruta de TMDB ("/x.jpg") o una URL completa (Wikipedia).
+Títulos adultos (fichas.json "ad" y ADULTOS de clasificacion.json) no entran al catálogo.
   episodios.tsv  n°_serie, temporada, episodio, nombre, portada, stream
   sinopsis.tsv   una línea por título: primero todas las películas y después todas las series, en el
                  mismo orden que pelis.tsv y series.tsv (vacía = sin sinopsis). Se lee después del Inicio.
@@ -71,19 +78,42 @@ def leer_json(path):
         return {}
 
 
-def aplicar_tmdb(items, fichas, portadas, dedup):
+# Sección por palabras clave -> género de TMDB, para títulos sin géneros de TMDB
+SECCION_GENERO = [("TERROR", 27), ("COMEDIA", 35), ("ACCIÓN", 28), ("SCI-FI", 878), ("THRILLER", 53),
+                  ("ROMANCE", 18), ("ANIMADAS", 16), ("ANIME", 16), ("WESTERN", 37), ("DOCUMENTAL", 99),
+                  ("K-DRAMA", 18), ("NOVELA", 10766), ("NARCOS", 80)]
+
+
+def generos_finales(generos, seccion, serie):
+    ids = [g for g in (generos or "").split(",") if g.strip().isdigit()]
+    deducido = next((str(g) for k, g in SECCION_GENERO if k in seccion.upper()), "")
+    if not ids and deducido:
+        ids = [deducido]
+    elif serie and deducido == "27" and "27" not in ids:
+        ids.insert(0, "27")  # TMDB no tiene "Terror" para series: lo aporta la clasificación
+    return ",".join(ids)
+
+
+def url_poster(p):
+    return p if p.startswith("http") else f"{IMG}/w342{p}"
+
+
+def aplicar_tmdb(items, fichas, portadas, dedup, adultos=frozenset(), serie=False):
     """Lo que hacían applyTmdbPosters + applyFichas en MainViewModel, en el mismo orden."""
     vistos = set()
     out = []
     for it in items:
         k = clave(it["t"], it["y"])
+        if k in adultos:
+            continue
         it["l0"] = it["l"]  # portada original: los episodios que la comparten se escriben como "="
         if k in portadas:
             it["l"] = f"{IMG}/w342{portadas[k]}"
         f = fichas.get(k)
-        tmdb, nota, pt, poster, sinopsis, backdrop = (list(f) + [0, 0, "", "", "", ""])[:6] if f else (0, 0, "", "", "", "")
+        tmdb, nota, pt, poster, sinopsis, backdrop, generos = \
+            (list(f) + [0, 0, "", "", "", "", ""])[:7] if f else (0, 0, "", "", "", "", "")
         if not it["l"] and poster:
-            it["l"] = f"{IMG}/w342{poster}"
+            it["l"] = url_poster(poster)
         # Pósters de TMDB del txt viejo vienen en 600x900: con 342 de ancho alcanza para una tarjeta
         it["l"] = it["l"].replace("/t/p/w600_and_h900_bestv2/", "/t/p/w342/")
         tmdb = int(tmdb or 0)
@@ -91,7 +121,8 @@ def aplicar_tmdb(items, fichas, portadas, dedup):
             if tmdb in vistos:
                 continue
             vistos.add(tmdb)
-        it.update(tmdb=tmdb, nota=int(nota or 0), pt=pt or "", pp=poster or "", bd=backdrop or "", ov=sinopsis or "")
+        it.update(tmdb=tmdb, nota=int(nota or 0), pt=pt or "", pp="" if (poster or "").startswith("http") else (poster or ""), bd=backdrop or "", ov=sinopsis or "",
+                  gn=generos_finales(generos, it["sc"] if serie else it["g"], serie))
         if f:
             # Con ficha manda TMDB, aunque no tenga plataforma (sin plataforma = Otros). Las palabras
             # clave quedan solo para títulos que TMDB no encontró. La app usa pt si tiene esa sección.
@@ -346,8 +377,20 @@ def main():
         with open(os.environ["PSICO_DUMP_JSON"] + "_s.json", "w", encoding="utf-8") as f:
             json.dump(series, f, ensure_ascii=False)
     fichas, portadas = leer_json(FICHAS), leer_json(PORTADAS)
-    pelis = aplicar_tmdb(pelis, fichas.get("m", {}), portadas.get("m", {}), dedup=True)
-    series = aplicar_tmdb(series, fichas.get("s", {}), portadas.get("s", {}), dedup=False)
+    ad = set(fichas.get("ad") or [])
+    lista = {clave(t, "") for t in clasif.get("ADULTOS") or []}  # títulos sin año: valen para cualquier año
+    adultos_m = {x[2:] for x in ad if x.startswith("m|")}
+    adultos_s = {x[2:] for x in ad if x.startswith("s|")}
+    antes = len(pelis) + len(series)
+    pelis = [x for x in pelis if clave(x["t"], "") not in lista]
+    series = [x for x in series if clave(x["t"], "") not in lista]
+    fuera = antes - len(pelis) - len(series) + \
+        sum(1 for x in pelis if clave(x["t"], x["y"]) in adultos_m) + \
+        sum(1 for x in series if clave(x["t"], x["y"]) in adultos_s)
+    pelis = aplicar_tmdb(pelis, fichas.get("m", {}), portadas.get("m", {}), dedup=True, adultos=adultos_m)
+    series = aplicar_tmdb(series, fichas.get("s", {}), portadas.get("s", {}), dedup=False, adultos=adultos_s,
+                          serie=True)
+    print(f"adultos fuera del catálogo: {fuera}")
     os.makedirs(SALIDA, exist_ok=True)
 
     pp = Prefijos()
@@ -370,6 +413,7 @@ def main():
     escribir(os.path.join(SALIDA, "series.tsv"), filas_s, Prefijos())
     escribir(os.path.join(SALIDA, "episodios.tsv"), filas_e, ps)
     escribir(os.path.join(SALIDA, "sinopsis.tsv"), [(x["ov"],) for x in pelis + series], Prefijos())
+    escribir(os.path.join(SALIDA, "generos.tsv"), [(x["gn"],) for x in pelis + series], Prefijos())
     con_ficha = sum(1 for x in pelis + series if x["tmdb"])
     print(f"fichas aplicadas: {con_ficha}")
     print(f"catálogo: {len(pelis)} películas, {len(series)} series, {len(filas_e)} episodios")
