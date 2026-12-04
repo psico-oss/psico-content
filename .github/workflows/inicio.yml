@@ -12,6 +12,8 @@ on:
       - scripts/generar_inicio.py
       - scripts/generar_fichas.py
       - scripts/generar_catalogo.py
+      - scripts/completar_ingles.py
+      - traducciones.json
       - scripts/clasificacion.json
 
 permissions:
@@ -37,6 +39,11 @@ jobs:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: python3 scripts/generar_fichas.py
 
+      - name: Textos en inglés (para traducir) y pósters de otras fuentes
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+        run: python3 scripts/completar_ingles.py
+
       - name: Cruzar tendencias TMDB con el catálogo
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
@@ -47,7 +54,7 @@ jobs:
 
       - name: Publicar JSON y catálogo si cambiaron
         run: |
-          for f in inicio.json episodios.json portadas.json fichas.json anios.json canales_psico_v4.txt catalogo/pelis.tsv catalogo/series.tsv catalogo/episodios.tsv catalogo/sinopsis.tsv catalogo/generos.tsv; do [ -f "$f" ] && git add "$f"; done
+          for f in inicio.json episodios.json portadas.json fichas.json ingles.json anios.json canales_psico_v4.txt catalogo/pelis.tsv catalogo/series.tsv catalogo/episodios.tsv catalogo/sinopsis.tsv catalogo/generos.tsv; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then
             echo "inicio.json sin cambios"
             exit 0
