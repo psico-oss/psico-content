@@ -186,17 +186,53 @@ def repartir(items, n=FILA):
     return elegidos
 
 
-def con_plataforma(fila, fichas_tipo):
-    salida = []
+def catalogo_final_peliculas(fichas_m):
+    """Películas que de verdad quedan en catalogo/pelis.tsv: generar_catalogo.py junta las que
+    comparten id de TMDB y se queda con una sola (p.ej. "Spider-Man: Un nuevo día" y
+    "Spider-Man: Brand New Day"). Devuelve {tmdb_id: (titulo, anio)} de las que sobreviven,
+    para que el Inicio pida siempre el título que la app tiene. None si no se pudo calcular."""
+    try:
+        import importlib.util
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generar_catalogo.py")
+        spec = importlib.util.spec_from_file_location("generar_catalogo", ruta)
+        gc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gc)
+        with open(gc.CLASIF, encoding="utf-8") as f:
+            clasif = json.load(f)
+        pelis = gc.Pelis(clasif["pelis"]).armar(gc.leer_canales(TXT))
+        lista = {gc.clave(t, "") for t in clasif.get("ADULTOS") or []}
+        pelis = [x for x in pelis if gc.clave(x["t"], "") not in lista]
+        ad = {x[2:] for x in (leer_json(FICHAS).get("ad") or []) if x.startswith("m|")}
+        pelis = gc.aplicar_tmdb(pelis, fichas_m, {}, dedup=True, adultos=ad)
+        return {x["tmdb"]: (x["t"], x["y"]) for x in pelis if x.get("tmdb")}
+    except Exception as e:  # noqa: BLE001
+        print(f"  no se pudo replicar el catálogo final: {e}")
+        return None
+
+
+def con_plataforma(fila, fichas_tipo, canon=None):
+    """Agrega la plataforma y, si hay canon, reemplaza el título por el que conserva el catálogo
+    (y descarta los que no están). Sin repetidos."""
+    salida, vistos = [], set()
     for f in fila:
-        p = (fichas_tipo.get(clave(f["t"], f["y"])) or [0, 0, ""])[2]
-        if p in PLATAFORMAS_APP:
-            salida.append({**f, "p": p})
+        ficha = fichas_tipo.get(clave(f["t"], f["y"])) or [0, 0, ""]
+        p = ficha[2]
+        if p not in PLATAFORMAS_APP:
+            continue
+        if canon is not None:
+            ty = canon.get(ficha[0])
+            if not ty:
+                continue
+            f = {**f, "t": ty[0], "y": ty[1]}
+        if (f["t"], f["y"]) in vistos:
+            continue
+        vistos.add((f["t"], f["y"]))
+        salida.append({**f, "p": p})
     return salida
 
 
-def top_repartido(fila, fichas_tipo):
-    candidatos = con_plataforma(fila, fichas_tipo)
+def top_repartido(fila, fichas_tipo, canon=None):
+    candidatos = con_plataforma(fila, fichas_tipo, canon)
     elegidos = {id(x) for x in repartir(candidatos)}
     return [{k: x[k] for k in ("t", "y", "tmdb", "p")} for x in candidatos if id(x) in elegidos]  # orden del ranking
 
@@ -226,12 +262,13 @@ def fecha_temporada(tmdb_id, temporadas_nuestras, hoy, token):
     return mejor
 
 
-def recientes_peliculas(peliculas, fichas_m, cache, hoy, token):
+def recientes_peliculas(peliculas, fichas_m, cache, hoy, token, canon=None):
     """[(fecha, clave, plataforma, tmdb)] de películas con estreno digital conocido.
     cache: {tmdb_id: "AAAA-MM-DD" | ""}; las que no tienen fecha se vuelven a consultar."""
     anio_min = int(hoy[:4]) - 2
     cand = [(k, v) for k, v in fichas_m.items()
-            if k in peliculas and v[2] in PLATAFORMAS_APP and v[0] and int(k.rsplit("|", 1)[1] or 0) >= anio_min]
+            if k in peliculas and v[2] in PLATAFORMAS_APP and v[0] and int(k.rsplit("|", 1)[1] or 0) >= anio_min
+            and (canon is None or clave(*canon.get(v[0], ("", ""))) == k)]
     pendientes = sorted({v[0] for _, v in cand if not cache.get(str(v[0]))})
 
     def consultar(tid):
@@ -458,8 +495,9 @@ def main():
     # Filas repartidas por plataforma (Top 10 y agregadas recientemente)
     fichas = leer_json(FICHAS)
     fichas_m, fichas_s = fichas.get("m") or {}, fichas.get("s") or {}
+    canon_m = catalogo_final_peliculas(fichas_m)
     top_peliculas = top_repartido(
-        cruzar(tr_movie, peliculas, "title", "original_title", "release_date", tope=10**6), fichas_m)
+        cruzar(tr_movie, peliculas, "title", "original_title", "release_date", tope=10**6), fichas_m, canon_m)
     top_series = top_repartido(
         cruzar(tr_tv, series, "name", "original_name", "first_air_date", tope=10**6), fichas_s)
     print(f"Top 10 películas: {[x['p'] for x in top_peliculas]}")
@@ -469,7 +507,7 @@ def main():
     fechas = leer_json(SALIDA_FECHAS)
     cache_m = dict(fechas.get("m") or {})
     print("Recientes películas:")
-    rec_p = recientes_repartido(recientes_peliculas(peliculas, fichas_m, cache_m, hoy, token),
+    rec_p = recientes_repartido(recientes_peliculas(peliculas, fichas_m, cache_m, hoy, token, canon_m),
                                 peliculas, DIAS_PELIS, hoy)
     print("Recientes series:")
     rec_s = recientes_repartido(recientes_series(series, fichas_s, temporadas, hoy, token),
