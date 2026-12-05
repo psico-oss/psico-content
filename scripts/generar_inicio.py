@@ -18,6 +18,17 @@ episodios.json (solo series en tendencia y agregadas recientemente):
 {"version": 1, "series": [{"t": "...", "y": "...", "tmdb": 1, "temps": {"1": [{"n": 1, "t": "...", "st": "/still.jpg", "min": 42, "ov": "..."}]}}]}
 
 El arte de títulos ya resueltos se reutiliza de la corrida anterior para no repetir llamadas a TMDB.
+
+Filas del Inicio repartidas por plataforma (pedido de Joel, 5/12), también en inicio.json:
+ "top_peliculas"/"top_series": 10 títulos en tendencia, el mejor de cada plataforma por ronda
+   (1 por plataforma, después 2, después 3... hasta llegar a 10). Nexa (sin plataforma) no entra.
+ "recientes_peliculas"/"recientes_series": los primeros 10 son la fila (mismo reparto), el resto
+   (hasta MAX_VER_MAS) es el "Ver más", ordenado por fecha. Solo títulos con fecha real de TMDB:
+   series = estreno de la serie o de una temporada que tenemos, en los últimos DIAS_SERIES días;
+   películas = estreno digital (release_dates tipo 4, MX > AR > US) en los últimos DIAS_PELIS días.
+   Si no alcanza para 10, la ventana se agranda (x2, x4) antes que inventar.
+ Cada entrada: {"t", "y", "tmdb", "p": plataforma, "f": "AAAA-MM-DD" (solo recientes)}.
+fechas.json: caché de fechas de estreno digital de películas (las series se consultan siempre).
 """
 import json
 import os
@@ -29,7 +40,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 TXT = os.environ.get("PSICO_TXT", "canales_psico_v4.txt")
 SALIDA = os.environ.get("PSICO_SALIDA", "inicio.json")
@@ -40,8 +51,18 @@ MAX_BUSQUEDAS = int(os.environ.get("TMDB_MAX_BUSQUEDAS", "20000"))  # por corrid
 HILOS = int(os.environ.get("TMDB_HILOS", "8"))  # TMDB tolera ~40 consultas/s
 MAX_OV = 300        # recorte de sinopsis para que el JSON quede chico
 STREAM_ID = re.compile(r"/(\d+)\.[A-Za-z0-9]+(?:\?.*)?$")  # igual que StreamIds en la app
-PAGINAS = int(os.environ.get("TMDB_PAGINAS", "5"))  # 20 resultados por página
+PAGINAS = int(os.environ.get("TMDB_PAGINAS", "10"))  # 20 resultados por página
 MAX_FILA = 40
+FICHAS = os.environ.get("PSICO_FICHAS", "fichas.json")
+SALIDA_FECHAS = os.environ.get("PSICO_SALIDA_FECHAS", "fechas.json")
+# Plataformas con sección en la app (Platforms.kt). "" = Nexa, no entra en el reparto.
+PLATAFORMAS_APP = ("netflix", "hbo", "prime", "disney", "paramount", "apple",
+                   "crunchyroll", "lionsgate", "vix", "universal")
+FILA = 10
+MAX_VER_MAS = 100
+DIAS_SERIES = 45
+DIAS_PELIS = 90
+REGIONES_DIGITAL = ("MX", "AR", "US")
 IDIOMA = "es-MX"
 
 # Mismo patrón que SeriesParser.SERIES_PATTERN en la app
@@ -129,7 +150,7 @@ def trending(tipo: str, token: str):
     return resultados
 
 
-def cruzar(resultados, indice, campo_titulo, campo_original, campo_fecha):
+def cruzar(resultados, indice, campo_titulo, campo_original, campo_fecha, tope=MAX_FILA):
     fila, vistos = [], set()
     for r in resultados:
         anio = (r.get(campo_fecha) or "")[:4]
@@ -142,9 +163,121 @@ def cruzar(resultados, indice, campo_titulo, campo_original, campo_fecha):
         if encontrado and encontrado not in vistos:
             vistos.add(encontrado)
             fila.append({"t": encontrado[0], "y": encontrado[1], "tmdb": r.get("id")})
-        if len(fila) >= MAX_FILA:
+        if len(fila) >= tope:
             break
     return fila
+
+
+# ─── Reparto por plataforma ──────────────────────────────────────────────────
+
+def repartir(items, n=FILA):
+    """items ya ordenados por prioridad (ranking o fecha), cada uno con "p".
+    Ronda 1: el mejor de cada plataforma; ronda 2: el segundo; ... hasta n.
+    Así queda 1-2 por plataforma y solo sube a 3+ si no hay de otras (siempre n si alcanzan)."""
+    grupos = {}
+    for it in items:
+        grupos.setdefault(it["p"], []).append(it)
+    elegidos, ronda = [], 0
+    while len(elegidos) < n and any(len(g) > ronda for g in grupos.values()):
+        for g in grupos.values():  # orden de plataformas = la de su mejor título
+            if len(g) > ronda and len(elegidos) < n:
+                elegidos.append(g[ronda])
+        ronda += 1
+    return elegidos
+
+
+def con_plataforma(fila, fichas_tipo):
+    salida = []
+    for f in fila:
+        p = (fichas_tipo.get(clave(f["t"], f["y"])) or [0, 0, ""])[2]
+        if p in PLATAFORMAS_APP:
+            salida.append({**f, "p": p})
+    return salida
+
+
+def top_repartido(fila, fichas_tipo):
+    candidatos = con_plataforma(fila, fichas_tipo)
+    elegidos = {id(x) for x in repartir(candidatos)}
+    return [{k: x[k] for k in ("t", "y", "tmdb", "p")} for x in candidatos if id(x) in elegidos]  # orden del ranking
+
+
+# ─── Fechas reales de TMDB ───────────────────────────────────────────────────
+
+def fecha_digital(tmdb_id, token):
+    """Estreno digital (tipo 4) más temprano en la primera región que lo tenga; "" si no hay."""
+    d = tmdb_get(f"/movie/{tmdb_id}/release_dates", token)
+    por_region = {r.get("iso_3166_1"): r.get("release_dates") or [] for r in d.get("results") or []}
+    for reg in REGIONES_DIGITAL:
+        fechas = sorted((x.get("release_date") or "")[:10] for x in por_region.get(reg, []) if x.get("type") == 4)
+        fechas = [f for f in fechas if f]
+        if fechas:
+            return fechas[0]
+    return ""
+
+
+def fecha_temporada(tmdb_id, temporadas_nuestras, hoy, token):
+    """Estreno más reciente (ya emitido) de la serie o de una temporada que tenemos en el catálogo."""
+    d = tmdb_get(f"/tv/{tmdb_id}", token)
+    mejor = ""
+    for t in d.get("seasons") or []:
+        n, f = t.get("season_number") or 0, (t.get("air_date") or "")[:10]
+        if n >= 1 and f and f <= hoy and n in temporadas_nuestras and f > mejor:
+            mejor = f
+    return mejor
+
+
+def recientes_peliculas(peliculas, fichas_m, cache, hoy, token):
+    """[(fecha, clave, plataforma, tmdb)] de películas con estreno digital conocido.
+    cache: {tmdb_id: "AAAA-MM-DD" | ""}; las que no tienen fecha se vuelven a consultar."""
+    anio_min = int(hoy[:4]) - 2
+    cand = [(k, v) for k, v in fichas_m.items()
+            if k in peliculas and v[2] in PLATAFORMAS_APP and v[0] and int(k.rsplit("|", 1)[1] or 0) >= anio_min]
+    pendientes = sorted({v[0] for _, v in cand if not cache.get(str(v[0]))})
+
+    def consultar(tid):
+        try:
+            return tid, fecha_digital(tid, token)
+        except Exception:  # noqa: BLE001
+            return tid, None
+    with ThreadPoolExecutor(max_workers=HILOS) as ex:
+        for tid, f in ex.map(consultar, pendientes):
+            if f is not None:
+                cache[str(tid)] = f
+    print(f"Fechas de películas: {len(cand)} candidatas, {len(pendientes)} consultadas")
+    return [(cache.get(str(v[0])) or "", k, v[2], v[0]) for k, v in cand if cache.get(str(v[0]))]
+
+
+def recientes_series(series, fichas_s, temporadas, hoy, token):
+    cand = [(k, v) for k, v in fichas_s.items() if k in series and v[2] in PLATAFORMAS_APP and v[0]]
+
+    def consultar(kv):
+        k, v = kv
+        try:
+            return kv, fecha_temporada(v[0], temporadas.get(k, set()), hoy, token)
+        except Exception:  # noqa: BLE001
+            return kv, ""
+    salida = []
+    with ThreadPoolExecutor(max_workers=HILOS) as ex:
+        for (k, v), f in ex.map(consultar, cand):
+            if f:
+                salida.append((f, k, v[2], v[0]))
+    print(f"Fechas de series: {len(cand)} consultadas, {len(salida)} con estreno conocido")
+    return salida
+
+
+def recientes_repartido(con_fecha, indice, dias, hoy):
+    """Fila de 10 repartida + resto para "Ver más". Si no llega a 10, agranda la ventana."""
+    con_fecha = sorted(con_fecha, reverse=True)  # más nuevo primero
+    for mult in (1, 2, 4, 8):
+        desde = (date.fromisoformat(hoy) - timedelta(days=dias * mult)).isoformat()
+        pool = [{"t": indice[k][0], "y": indice[k][1], "tmdb": tid, "p": p, "f": f}
+                for f, k, p, tid in con_fecha if desde <= f <= hoy]
+        if len(pool) >= FILA or mult == 8:
+            break
+    fila = sorted(repartir(pool), key=lambda x: x["f"], reverse=True)
+    en_fila = {id(x) for x in fila}
+    print(f"  ventana {dias * mult} días: {len(pool)} títulos, fila {[x['p'] for x in fila]}")
+    return fila + [x for x in pool if id(x) not in en_fila][:MAX_VER_MAS - len(fila)]
 
 
 def recientes(indice, ids, tipo):
@@ -317,28 +450,51 @@ def main():
     peliculas, series, ids, temporadas, sin_tmdb = leer_catalogo(TXT)
     print(f"Catálogo: {len(peliculas)} películas, {len(series)} series")
 
-    fila_peliculas = cruzar(trending("movie", token), peliculas, "title", "original_title", "release_date")
-    fila_series = cruzar(trending("tv", token), series, "name", "original_name", "first_air_date")
+    tr_movie, tr_tv = trending("movie", token), trending("tv", token)
+    fila_peliculas = cruzar(tr_movie, peliculas, "title", "original_title", "release_date")
+    fila_series = cruzar(tr_tv, series, "name", "original_name", "first_air_date")
     print(f"Tendencias en catálogo: {len(fila_peliculas)} películas, {len(fila_series)} series")
+
+    # Filas repartidas por plataforma (Top 10 y agregadas recientemente)
+    fichas = leer_json(FICHAS)
+    fichas_m, fichas_s = fichas.get("m") or {}, fichas.get("s") or {}
+    top_peliculas = top_repartido(
+        cruzar(tr_movie, peliculas, "title", "original_title", "release_date", tope=10**6), fichas_m)
+    top_series = top_repartido(
+        cruzar(tr_tv, series, "name", "original_name", "first_air_date", tope=10**6), fichas_s)
+    print(f"Top 10 películas: {[x['p'] for x in top_peliculas]}")
+    print(f"Top 10 series: {[x['p'] for x in top_series]}")
+
+    hoy = datetime.now(timezone.utc).date().isoformat()
+    fechas = leer_json(SALIDA_FECHAS)
+    cache_m = dict(fechas.get("m") or {})
+    print("Recientes películas:")
+    rec_p = recientes_repartido(recientes_peliculas(peliculas, fichas_m, cache_m, hoy, token),
+                                peliculas, DIAS_PELIS, hoy)
+    print("Recientes series:")
+    rec_s = recientes_repartido(recientes_series(series, fichas_s, temporadas, hoy, token),
+                                series, DIAS_SERIES, hoy)
+    escribir_si_cambio(SALIDA_FECHAS, {"version": 1, "m": cache_m}, ["version", "m"])
 
     # Arte (backdrop, logo, sinopsis) para tendencias y agregadas recientemente
     anterior = leer_json(SALIDA)
-    rec_peliculas = recientes(peliculas, ids, "m")
-    rec_series = recientes(series, ids, "s")
+    rec_series = [clave(x["t"], x["y"]) for x in rec_s[:MAX_RECIENTES]]
     pedidos = (
-        [("movie", f["t"], f["y"], f.get("tmdb")) for f in fila_peliculas]
-        + [("tv", f["t"], f["y"], f.get("tmdb")) for f in fila_series]
-        + [("movie", *peliculas[k], None) for k in rec_peliculas]
-        + [("tv", *series[k], None) for k in rec_series]
+        [("movie", f["t"], f["y"], f.get("tmdb")) for f in top_peliculas + fila_peliculas]
+        + [("tv", f["t"], f["y"], f.get("tmdb")) for f in top_series + fila_series]
+        + [("movie", f["t"], f["y"], f.get("tmdb")) for f in rec_p[:MAX_RECIENTES]]
+        + [("tv", f["t"], f["y"], f.get("tmdb")) for f in rec_s[:MAX_RECIENTES]]
     )
     arte = generar_arte(pedidos, anterior.get("arte") or [], token)
     print(f"Arte: {len(arte)} títulos")
 
-    nuevo = {"version": 2, "peliculas": fila_peliculas, "series": fila_series, "arte": arte}
-    escribir_si_cambio(SALIDA, nuevo, ["version", "peliculas", "series", "arte"])
+    nuevo = {"version": 3, "peliculas": fila_peliculas, "series": fila_series,
+             "top_peliculas": top_peliculas, "top_series": top_series,
+             "recientes_peliculas": rec_p, "recientes_series": rec_s, "arte": arte}
+    escribir_si_cambio(SALIDA, nuevo, [k for k in nuevo])
 
     # Episodios con miniatura: solo series en tendencia y recientes
-    claves_tendencia = [clave(f["t"], f["y"]) for f in fila_series]
+    claves_tendencia = [clave(f["t"], f["y"]) for f in top_series + fila_series]
     pedidas, vistas = [], set()
     for k in claves_tendencia + rec_series:
         if k in series and k not in vistas:
