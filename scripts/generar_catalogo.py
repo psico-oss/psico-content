@@ -22,6 +22,8 @@ generos.tsv tiene los géneros reales, ids de TMDB separados por coma ("27,53"),
 géneros se deduce uno de la sección (Terror -> 27). Las series de terror suman 27 aunque TMDB no lo use
 para TV. Los pósters pueden ser una ruta de TMDB ("/x.jpg") o una URL completa (Wikipedia).
 Títulos adultos (fichas.json "ad" y ADULTOS de clasificacion.json) no entran al catálogo.
+Tampoco entran los streams de servidores caídos (servidores_caidos.txt, un host por línea): para
+reactivar un servidor basta con borrar su línea. generar_inicio.py usa la misma lista.
   episodios.tsv  n°_serie, temporada, episodio, nombre, portada, stream
   sinopsis.tsv   una línea por título: primero todas las películas y después todas las series, en el
                  mismo orden que pelis.tsv y series.tsv (vacía = sin sinopsis). Se lee después del Inicio.
@@ -44,6 +46,7 @@ SALIDA = os.environ.get("PSICO_SALIDA_CATALOGO", "catalogo")
 FICHAS = os.environ.get("PSICO_SALIDA_FICHAS", "fichas.json")
 PORTADAS = os.environ.get("PSICO_PORTADAS", "portadas.json")
 TRADUCCIONES = os.environ.get("PSICO_TRADUCCIONES", "traducciones.json")
+CAIDOS = os.environ.get("PSICO_CAIDOS", "servidores_caidos.txt")
 IMG = "https://image.tmdb.org/t/p"
 FORMATO = 2
 
@@ -148,11 +151,27 @@ def has_ci(title, words):
 
 
 # ─── Lectura del txt (igual que ChannelParser.parseText) ────────────────────
+def servidores_caidos(path=None):
+    """Hosts de servidores_caidos.txt (uno por línea, "#" = comentario). Sin archivo = ninguno."""
+    try:
+        with open(path or CAIDOS, encoding="utf-8") as f:
+            return {l.split("#", 1)[0].strip().lower() for l in f} - {""}
+    except FileNotFoundError:
+        return set()
+
+
+def host(url):
+    m = re.match(r"^[a-z]+://([^/:?#]+)", url.strip(), re.I)
+    return m.group(1).lower() if m else ""
+
+
 def leer_canales(path):
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
     canales = []
     seccion = ""
+    caidos = servidores_caidos()
+    fuera = 0
     for line in text.split("\n"):
         t = line.strip()
         if not t:
@@ -164,7 +183,12 @@ def leer_canales(path):
         if len(parts) >= 3:
             name, logo, stream = parts[0].strip(), parts[1].strip(), parts[2].strip()
             if name and stream:
+                if caidos and host(stream) in caidos:
+                    fuera += 1
+                    continue
                 canales.append((name, logo, stream, seccion))
+    if caidos:
+        print(f"streams de servidores caídos fuera del catálogo: {fuera} ({', '.join(sorted(caidos))})")
     return canales
 
 

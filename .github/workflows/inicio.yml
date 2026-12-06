@@ -15,6 +15,7 @@ on:
       - scripts/completar_ingles.py
       - traducciones.json
       - scripts/clasificacion.json
+      - servidores_caidos.txt
 
 permissions:
   contents: write
