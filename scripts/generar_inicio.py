@@ -82,6 +82,19 @@ def stream_id(url: str) -> int:
     return int(m.group(1)) if m else 0
 
 
+def gc_servidores_caidos():
+    try:
+        with open(os.environ.get("PSICO_CAIDOS", "servidores_caidos.txt"), encoding="utf-8") as f:
+            return {l.split("#", 1)[0].strip().lower() for l in f} - {""}
+    except FileNotFoundError:
+        return set()
+
+
+def gc_host(url: str) -> str:
+    m = re.match(r"^[a-z]+://([^/:?#]+)", url.strip(), re.I)
+    return m.group(1).lower() if m else ""
+
+
 def leer_catalogo(path: str):
     """Devuelve dos índices clave -> (titulo, anio) con los títulos tal como los ve la app,
     más el ID de stream más alto por título (orden de "agregadas recientemente")
@@ -90,6 +103,7 @@ def leer_catalogo(path: str):
     ids, temporadas = {}, {}
     sin_tmdb = set()  # ("m"|"s", clave) cuya portada no viene de TMDB (vacía o del proveedor)
     seccion = ""
+    caidos = gc_servidores_caidos()
     with open(path, encoding="utf-8") as f:
         for linea in f:
             linea = linea.strip()
@@ -102,6 +116,8 @@ def leer_catalogo(path: str):
             if len(partes) < 3 or not partes[0].strip() or not partes[2].strip():
                 continue
             nombre = partes[0].strip()
+            if caidos and gc_host(partes[2]) in caidos:  # mismo filtro que generar_catalogo.py
+                continue
             if seccion.startswith("🎬"):  # MoviesParser.parseMovies
                 m = re.search(r"\((\d{4})\)", nombre)
                 anio = m.group(1) if m else ""
