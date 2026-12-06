@@ -1,0 +1,24 @@
+name: Control diario de servidores
+
+on:
+  schedule:
+    - cron: "0 12 * * *"   # todos los días, 9:00 de Argentina
+  workflow_dispatch: {}     # botón "Run workflow" para correrlo a mano
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probar 2 títulos por servidor y avisar con un issue si alguno se cayó
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/vigilar_servidores.py
