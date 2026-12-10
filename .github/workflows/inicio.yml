@@ -21,13 +21,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: inicio-json
+  group: inicio-json-${{ github.ref }}   # una rama de PR no cancela la corrida de main (ni al revés)
   cancel-in-progress: true
 
 jobs:
   generar:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180   # temporal: primer build de latinostream (cache fría); bajar a 120 después
     steps:
       - uses: actions/checkout@v4
 
@@ -40,10 +40,35 @@ jobs:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: python3 scripts/generar_fichas.py
 
+      # Guardar la caché de TMDB aunque un paso posterior se corte por timeout: así la
+      # próxima corrida no empieza de cero (importa en el primer build de una lista grande).
+      - name: Guardar caché de fichas
+        if: always()
+        run: |
+          for f in anios.json fichas.json portadas.json canales_psico_v4.txt; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && { echo "sin cambios"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Caché de fichas TMDB (progreso)"
+          git pull --rebase --autostash && git push
+
       - name: Textos en inglés (para traducir) y pósters de otras fuentes
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          # Tope bajo por corrida: así este paso termina dentro de la ventana y la caché
+          # (ingles.json) se guarda; las sinopsis que falten se completan en corridas siguientes.
+          TMDB_MAX_INGLES: "1200"
         run: python3 scripts/completar_ingles.py
+
+      - name: Guardar caché de inglés
+        if: always()
+        run: |
+          for f in ingles.json fichas.json portadas.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && { echo "sin cambios"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Caché de textos en inglés (progreso)"
+          git pull --rebase --autostash && git push
 
       - name: Cruzar tendencias TMDB con el catálogo
         env:

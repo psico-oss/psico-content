@@ -141,9 +141,24 @@ def escribir_json(path, obj):
 
 # ─── catálogo ────────────────────────────────────────────────────────────────
 
+def servidores_caidos():
+    """Hosts de servidores_caidos.txt (misma lista que generar_catalogo.py)."""
+    try:
+        with open(os.environ.get("PSICO_CAIDOS", "servidores_caidos.txt"), encoding="utf-8") as f:
+            return {l.split("#", 1)[0].strip().lower() for l in f} - {""}
+    except FileNotFoundError:
+        return set()
+
+
+def host(url):
+    m = re.match(r"^[a-z]+://([^/:?#]+)", url.strip(), re.I)
+    return m.group(1).lower() if m else ""
+
+
 def leer_catalogo(lineas):
     """Títulos como los arma la app: {clave: (titulo, anio)} para películas y series."""
     peliculas, series, seccion = {}, {}, ""
+    caidos = servidores_caidos()  # lo de un servidor caído no cuenta: sin_anio.txt puede reponerlo
     for linea in lineas:
         linea = linea.strip()
         if linea.startswith("#S "):
@@ -151,6 +166,8 @@ def leer_catalogo(lineas):
             continue
         partes = linea.split("|")
         if linea.startswith("#") or len(partes) < 3:
+            continue
+        if caidos and host(partes[2]) in caidos:
             continue
         nombre = partes[0].strip()
         if seccion.startswith("🎬"):
