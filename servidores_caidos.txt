@@ -3,3 +3,4 @@
 reborned.cc  # aalvarado: todos los /play/ dan 403 desde el 2026-12-06
 elpapanatas.space  # jorgecalix: 403 desde el 2026-12-06 (confirmado por Joel en la app)
 myultratv.com  # lista de Joel: 401 desde GitHub el 2026-12-07; reactivar cuando la cuenta ande
+helmerluzo.github.io  # mirror PlutoTV en latinostream: 404 (3 títulos)
