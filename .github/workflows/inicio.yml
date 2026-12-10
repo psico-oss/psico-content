@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: inicio-json
+  group: inicio-json-${{ github.ref }}   # una rama de PR no cancela la corrida de main (ni al revés)
   cancel-in-progress: true
 
 jobs:

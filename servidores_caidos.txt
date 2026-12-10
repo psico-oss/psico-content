@@ -1,3 +1,5 @@
 # Servidores caídos: sus streams no entran al catálogo (generar_catalogo.py y generar_inicio.py).
 # Un host por línea. Para reactivar un servidor, borrar su línea.
 reborned.cc  # aalvarado: todos los /play/ dan 403 desde el 2026-12-06
+elpapanatas.space  # jorgecalix: 403 desde el 2026-12-06 (confirmado por Joel en la app)
+myultratv.com  # lista de Joel: 401 desde GitHub el 2026-12-07; reactivar cuando la cuenta ande
